@@ -39,7 +39,7 @@ App.jsx (Router root)
       ├── Socket.io connection to backend
       ├── HospitalSidebar (strain bars, time-to-critical, divert warning)
       ├── MapContainer (React-Leaflet)
-      │     ├── TileLayer (CartoDB DarkMatter)
+      │     ├── TileLayer (OpenStreetMap, or VITE_TILE_URL)
       │     ├── CircleMarker × 150 (citizen nodes, blue)
       │     ├── Marker × 5 (hospitals, coloured by strain status)
       │     ├── CircleMarker (SOS origin ping, red)
@@ -53,14 +53,16 @@ App.jsx (Router root)
 
 ## Socket.io Client Setup
 
-Both views connect to the backend independently, using the page's own origin:
+Both views get their socket from `createSocket()` in `frontend/src/lib/socket.js`:
 
 ```js
-import { io } from 'socket.io-client';
-const socket = io(); // same origin; Vite proxies /socket.io to http://localhost:3001
+export function createSocket() {
+  return DEMO ? createDemoSocket() : io();
+}
 ```
 
-The proxy is configured in `frontend/vite.config.js`, so a phone only needs to reach the Vite dev server on port 4000.
+- Normal build: `io()` connects to the page's own origin. Vite proxies `/socket.io` to http://localhost:3001, so a phone only needs to reach the Vite dev server on port 4000.
+- Hosted demo (`VITE_DEMO=1`): `createDemoSocket()` in `frontend/src/demo/demoSocket.js` runs the SOS engine in the page and speaks the same events. Nothing is sent over the network.
 
 ---
 
@@ -106,6 +108,9 @@ npm run dev                   # port 4000; `vite --host` exposes it on the netwo
 # Production build
 npm run build
 
+# Hosted-demo build (no backend; same code path as the Vercel deploy)
+VITE_DEMO=1 npm run build
+
 # Preview production build
 npm run preview
 ```
@@ -114,4 +119,9 @@ npm run preview
 
 ## Environment Variables (Frontend)
 
-None. The frontend has no `.env` settings; the backend address is set by the proxy in `frontend/vite.config.js` (default `http://localhost:3001`).
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_DEMO` | unset | Set to `1` to build or run the hosted demo, which needs no backend |
+| `VITE_TILE_URL` | OpenStreetMap tiles | Tile server URL for the map |
+
+Outside the demo, the backend address is set by the proxy in `frontend/vite.config.js` (default `http://localhost:3001`).

@@ -7,6 +7,12 @@ In disaster scenarios where traditional communication infrastructure (cell tower
 
 > **Project status:** This was our entry for the V-HACK 2026 hackathon. The repository is archived and no longer maintained; it is kept as a reference. The mesh network is simulated server-side (see [Limitations](#limitations)).
 
+## Hosted demo
+
+Try it in your browser: **TODO-DEMO-URL**
+
+The hosted demo is a static build that runs the same routing, strain model and validation code inside the page. The 150 phones, SOS locations and hospital load are simulated. See [demo/README.md](./demo/README.md) for details, including how to run it locally.
+
 ---
 
 ## 🏗️ System Architecture (A.N.T. Framework)
@@ -36,7 +42,7 @@ graph TD
     M -- "trigger_sos" --> HUB
     HUB -- "mesh_trace" --> D
     HUB -- "mesh_trace" --> M
-    HUB -- "findBestHospital() / admitSos()" --> SM
+    HUB -- "processSos()" --> SM
     HUB -- "computeRoute()" --> SW
     HUB -- "hospital_strain_update" --> D
     SOP -. "Governs Design" .-> Layer2
@@ -46,7 +52,7 @@ graph TD
 ### The 4 Layers of MeshGuard:
 
 1.  **Layer 1 — Architecture (`architecture/`)**: The Technical SOPs. Every major system (Swarm, Sockets, Frontend) is documented here before implementation to maintain protocol integrity.
-2.  **Layer 2 — Navigation (`server.js`)**: The "Air Traffic Control". It manages Socket.io connections, receives SOS signals, and coordinates the response by delegating work to Layer 3 tools.
+2.  **Layer 2 — Navigation (`server.js`)**: The "Air Traffic Control". It manages Socket.io connections, receives SOS signals, and broadcasts the results. The SOS handling itself lives in `src/sosService.js` (`processSos`), which is shared with the hosted demo.
 3.  **Layer 3 — Tools (`src/`)**: Atomic, deterministic algorithms.
     *   **Swarm Engine** (`src/swarmEngine.js`): Simulates **greedy geographic forwarding** across 150 virtual citizen nodes. Each phone can only relay to neighbours within radio range (~1.6 km) that are closer to the target hospital.
     *   **Predictive Strain Model** (`src/strainModel.js`): Uses an **Exponential Decay Algorithm** to estimate live hospital load and time-to-critical. Hospital capacities (`src/data/hospitals.js`) are simplified from **KKMNow/OpenDOSM** public data.
@@ -153,14 +159,21 @@ GitHub Actions runs the same checks on every push and pull request (`.github/wor
 ```text
 .
 ├── server.js               # Layer 2: Express + Socket.io hub (port 3001)
-├── src/                    # Layer 3: core logic
+├── src/                    # Layer 3: core logic (shared by the server and the hosted demo)
+│   ├── sosService.js       #   processSos: validate, pick hospital, admit, route
 │   ├── swarmEngine.js      #   node generation + greedy geographic routing
 │   ├── strainModel.js      #   hospital strain prediction + best-hospital selection
 │   ├── validation.js       #   trigger_sos payload validation
 │   └── data/hospitals.js   #   5 Kuala Lumpur hospitals (routing targets)
 ├── test/                   # node --test suites for the backend
 ├── frontend/               # Layer 4: React 19 + Vite app (port 4000)
-│   └── src/pages/          #   Dashboard.jsx (/dashboard), MobileApp.jsx (/mobile)
+│   ├── src/pages/          #   Dashboard.jsx (/dashboard), MobileApp.jsx (/mobile)
+│   ├── src/lib/socket.js   #   picks the Socket.IO client or the hosted-demo engine
+│   └── src/demo/           #   hosted demo: in-browser engine and onboarding tour
+├── demo/                   # Hosted demo guide (demo/README.md)
+├── vercel.json             # Vercel build settings for the hosted demo (deploy from the root)
+├── .vercelignore           # Files left out of the Vercel upload
+├── .github/workflows/      # CI: backend tests, frontend lint and builds
 ├── architecture/           # Layer 1: technical SOPs
 └── Documentation/          # architecture overview, tech stack, guides, hackathon notes
 ```
@@ -178,8 +191,8 @@ GitHub Actions runs the same checks on every push and pull request (`.github/wor
 
 ## Tech Stack
 
-- **Frontend:** React 19, Vite, React Router, React-Leaflet (CartoDB DarkMatter tiles), plain CSS (`index.css` custom properties) and inline styles
-- **Backend:** Node.js, Express
+- **Frontend:** React 19, Vite, React Router, React-Leaflet (OpenStreetMap tiles, overridable with `VITE_TILE_URL`), plain CSS (`index.css` custom properties) and inline styles
+- **Backend:** Node.js (ES modules), Express
 - **Data Source:** **KKMNow / OpenDOSM** — Official Malaysian public health data (hospital capacities simplified for the demo)
 - **Real-Time Integration:** Socket.io
 - **Routing Engine:** Greedy geographic forwarding simulation with a radio-range limit and hop limit (TTL)

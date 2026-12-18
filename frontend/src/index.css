@@ -145,3 +145,70 @@ button:disabled {
   from { transform: rotate(0deg);   }
   to   { transform: rotate(360deg); }
 }
+
+/* ═══════════════════════════════════════════════
+   DASHBOARD LAYOUT
+   Only the rules that change with screen size; the rest is inline in Dashboard.jsx
+   ═══════════════════════════════════════════════ */
+.dash-root         { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg-deep); }
+.dash-header       { padding: 12px 24px; }
+.dash-logo         { font-size: 22px; }
+.dash-header-right,
+.dash-stats        { display: flex; align-items: center; gap: 20px; }
+.dash-stat         { padding: 6px 12px; }
+.dash-stat-value   { font-size: 24px; }
+.dash-body         { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.dash-strain       { width: 260px; flex-shrink: 0; border-right: 1px solid var(--border); }
+.dash-strain-body  { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+/* isolation keeps Leaflet's z-indexes (up to 1000) inside the panel */
+.dash-map          { flex: 1; position: relative; overflow: hidden; isolation: isolate; }
+.dash-legend       { bottom: 20px; left: 20px; padding: 14px 18px; gap: 10px; }
+.dash-feed         { width: 300px; border-left: 1px solid var(--border); }
+.dash-feed-body    { padding: 12px; }
+
+/* Darkens the light OpenStreetMap tiles; markers sit in other panes and stay unfiltered */
+.dash-tiles-osm { filter: invert(1) hue-rotate(180deg) brightness(0.75) contrast(1.1) saturate(0.25); }
+
+/* Phones and small tablets: one column, scrolled by .dash-root */
+@media (max-width: 899px) {
+  .dash-root         { overflow-y: auto; }
+  .dash-header       { flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px; }
+  .dash-logo         { font-size: 16px; }
+  .dash-tagline      { display: none; }
+  .dash-header-right { flex: 1; justify-content: space-between; gap: 8px; }
+  .dash-stats        { gap: 4px; }
+  .dash-stat         { padding: 2px 6px; }
+  .dash-stat-value   { font-size: 16px; }
+  .dash-body         { flex: none; flex-direction: column; overflow: visible; }
+  .dash-map          { order: -1; flex: none; height: 45vh; min-height: 260px; }
+  .dash-legend       { bottom: 24px; left: 8px; padding: 8px 10px; gap: 4px; }
+  .dash-strain       { width: 100%; border-right: 0; border-top: 1px solid var(--border); }
+  .dash-strain-body  { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .dash-feed         { width: 100%; height: 320px; border-left: 0; border-top: 1px solid var(--border); }
+}
+
+/* ═══════════════════════════════════════════════
+   CITIZEN PHONE LAYOUT
+   The screen is a size container, so the page adapts to the phone it is shown in
+   (a real one, or the frame in the hosted demo) rather than to the window.
+   ═══════════════════════════════════════════════ */
+.phone-screen   { height: 100%; width: 100%; overflow: hidden auto; container-type: size; }
+.phone-content  { min-height: 100%; padding-bottom: 16px; }
+.phone-header   { padding: 28px 24px 16px; }
+.phone-title    { font-size: 36px; margin-bottom: 12px; }
+.phone-types    { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 24px; width: 100%; max-width: 380px; }
+.phone-type     { padding: 14px 12px; }
+.phone-sos-wrap { padding: 32px 0 24px; }
+.phone-sos      { width: 200px; height: 200px; }
+
+/* Short screens: keep the SOS button and its result in view */
+@container (max-height: 780px) {
+  .phone-header   { padding: 16px 16px 14px; }
+  .phone-title    { font-size: 24px; margin-bottom: 0; }
+  .phone-title br,
+  .phone-subtitle { display: none; }
+  .phone-types    { grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 16px; }
+  .phone-type     { padding: 10px 0; }
+  .phone-sos-wrap { padding: 24px 0 20px; }
+  .phone-sos      { width: 180px; height: 180px; }
+}

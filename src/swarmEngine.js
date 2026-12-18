@@ -108,4 +108,4 @@ function computeRoute(nodes, origin, target, options = {}) {
   return trace;
 }
 
-module.exports = { generateNodes, computeRoute, distance, CENTER, RADIO_RANGE };
+export { generateNodes, computeRoute, distance, CENTER, RADIO_RANGE };

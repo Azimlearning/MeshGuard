@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Polyline, useMap, Marker, Tooltip } from 'react-leaflet';
-import { io } from 'socket.io-client';
+import { createSocket } from '../lib/socket';
 import L from 'leaflet';
 
 const DEFAULT_CENTER = [3.139, 101.6869];
+
+// OpenStreetMap tiles are light, so index.css darkens them (.dash-tiles-osm).
+// Tiles from a VITE_TILE_URL override are shown as they are.
+const CUSTOM_TILE_URL = import.meta.env.VITE_TILE_URL;
+const TILE_URL = CUSTOM_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 // ── Hospital icon factory ──────────────────────────────────────────────────────
 // Icons are cached per status: react-leaflet calls marker.setIcon() whenever the
@@ -74,17 +79,33 @@ function MapFitter({ sos }) {
   return null;
 }
 
+// ── Keep Leaflet in step with its container ───────────────────────────────────
+// Leaflet only listens for window resizes, not for layout changes around the map.
+function MapResizer() {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
 // ── Terminal log feed ─────────────────────────────────────────────────────────
 function TerminalLog({ logs }) {
-  const bottomRef = useRef(null);
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [logs]);
+  const bodyRef = useRef(null);
+  // Scroll the feed itself, never the page around it.
+  useEffect(() => {
+    const body = bodyRef.current;
+    body?.scrollTo({ top: body.scrollHeight, behavior: 'smooth' });
+  }, [logs]);
   return (
-    <div style={styles.terminal}>
+    <div className="dash-feed" style={styles.terminal} data-tour="dash-feed">
       <div style={styles.terminalHeader}>
         <span style={{ color: 'var(--accent-cyan)', fontFamily: 'JetBrains Mono' }}>▶ MESH_FEED</span>
         <span style={styles.terminalBadge}>{logs.length} events</span>
       </div>
-      <div style={styles.terminalBody}>
+      <div ref={bodyRef} className="dash-feed-body" style={styles.terminalBody}>
         {logs.length === 0 && <div style={styles.terminalEmpty}>Awaiting signal...</div>}
         {logs.map((log, i) => (
           <div key={i} style={styles.terminalLine}>
@@ -92,7 +113,6 @@ function TerminalLog({ logs }) {
             <span style={{ color: log.color || 'var(--accent-cyan)' }}>{log.text}</span>
           </div>
         ))}
-        <div ref={bottomRef} />
       </div>
     </div>
   );
@@ -109,17 +129,17 @@ function HospitalSidebar({ hospitals }) {
   };
 
   return (
-    <div style={styles.sidebar}>
+    <div className="dash-strain" style={styles.sidebar} data-tour="dash-strain">
       <div style={styles.sidebarHeader}>
         <span style={{ color: 'var(--accent-green)', fontFamily: 'JetBrains Mono' }}>🏥 HOSPITAL STRAIN</span>
         <span style={styles.terminalBadge}>LIVE</span>
       </div>
-      <div style={styles.sidebarBody}>
+      <div className="dash-strain-body">
         {hospitals.map((h) => {
           const cfg = statusConfig[h.status] || statusConfig.NORMAL;
           const pct = Math.min(h.strainRatio * 100, 100);
           return (
-            <div key={h.id} style={{ ...styles.hospitalCard, background: cfg.bg, borderColor: cfg.color + '33' }}>
+            <div key={h.id} data-tour={`strain-${h.id}`} style={{ ...styles.hospitalCard, background: cfg.bg, borderColor: cfg.color + '33' }}>
               <div style={styles.hospitalName}>{h.label}</div>
               <div style={styles.strainBarTrack}>
                 <div style={{
@@ -175,7 +195,7 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
-    const socket = io();
+    const socket = createSocket({ replayLast: true });
     const hopLogTimers = new Set();
 
     socket.on('connect', () => {
@@ -227,17 +247,19 @@ export default function Dashboard() {
   }, []);
 
   return (
-    <div style={styles.root}>
+    <div className="dash-root">
       {/* ── Top Header ── */}
-      <div style={styles.header}>
+      <div className="dash-header" style={styles.header}>
         <div style={styles.headerLeft}>
-          <div style={styles.logo}>⬡ MESHGUARD</div>
-          <div style={styles.tagline}>Decentralized Swarm Intelligence · Predictive Hospital Routing</div>
+          <div className="dash-logo" style={styles.logo}>⬡ MESHGUARD</div>
+          <div className="dash-tagline" style={styles.tagline}>Decentralized Swarm Intelligence · Predictive Hospital Routing</div>
         </div>
-        <div style={styles.headerRight}>
-          <StatCard label="ACTIVE NODES" value={stats.activeNodes} color="var(--accent-blue)" />
-          <StatCard label="SOS EVENTS"   value={stats.totalSOS}    color="var(--accent-red)" />
-          <StatCard label="TOTAL HOPS"   value={stats.totalHops}   color="var(--accent-cyan)" />
+        <div className="dash-header-right">
+          <div className="dash-stats" data-tour="dash-stats">
+            <StatCard label="ACTIVE NODES" value={stats.activeNodes} color="var(--accent-blue)" />
+            <StatCard label="SOS EVENTS"   value={stats.totalSOS}    color="var(--accent-red)" />
+            <StatCard label="TOTAL HOPS"   value={stats.totalHops}   color="var(--accent-cyan)" />
+          </div>
           <div style={{ ...styles.statusDot, background: connected ? 'var(--accent-green)' : 'var(--accent-amber)' }}>
             <span style={{ ...styles.statusPulse, animationPlayState: connected ? 'running' : 'paused' }} />
             {connected ? 'LIVE' : 'RECONNECTING'}
@@ -246,18 +268,21 @@ export default function Dashboard() {
       </div>
 
       {/* ── Main Content ── */}
-      <div style={styles.body}>
+      <div className="dash-body">
         {/* Hospital Strain Sidebar */}
         <HospitalSidebar hospitals={hospitals} />
 
         {/* Map Panel */}
-        <div style={styles.mapPanel}>
+        <div className="dash-map" data-tour="dash-map">
           {nodes.length > 0 && (
             <MapContainer center={DEFAULT_CENTER} zoom={13} style={{ width: '100%', height: '100%' }} zoomControl={false}>
               <TileLayer
-                url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-                attribution='&copy; <a href="https://carto.com">CARTO</a>'
+                url={TILE_URL}
+                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                maxZoom={19}
+                className={CUSTOM_TILE_URL ? '' : 'dash-tiles-osm'}
               />
+              <MapResizer />
 
               {/* Citizen nodes */}
               {nodes.filter((n) => !n.isBase).map((node) => (
@@ -284,7 +309,7 @@ export default function Dashboard() {
               {/* SOS Origin Ping */}
               {sosOrigin && (
                 <CircleMarker center={[sosOrigin.lat, sosOrigin.lng]} radius={20}
-                  pathOptions={{ color: 'var(--accent-red)', fillColor: 'rgba(255,51,102,0.4)', fillOpacity: 1, weight: 3 }} />
+                  pathOptions={{ color: '#ff3366', fillColor: 'rgba(255,51,102,0.4)', fillOpacity: 1, weight: 3 }} />
               )}
 
               {/* Animated routing trace */}
@@ -302,7 +327,7 @@ export default function Dashboard() {
           )}
 
           {/* Map Legend */}
-          <div style={styles.legend}>
+          <div className="dash-legend" style={styles.legend}>
             <LegendItem color="#00aaff" label="Citizen Node" />
             <LegendItem color="#00ff88" label="Hospital (Normal)" />
             <LegendItem color="#ffc107" label="Hospital (Warning)" />
@@ -320,8 +345,8 @@ export default function Dashboard() {
 
 function StatCard({ label, value, color }) {
   return (
-    <div style={styles.statCard}>
-      <div style={{ ...styles.statValue, color }}>{value}</div>
+    <div className="dash-stat" style={styles.statCard}>
+      <div className="dash-stat-value" style={{ ...styles.statValue, color }}>{value}</div>
       <div style={styles.statLabel}>{label}</div>
     </div>
   );
@@ -338,28 +363,23 @@ function LegendItem({ color, label }) {
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 const styles = {
-  root:        { display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--bg-deep)', overflow: 'hidden' },
-  header:      { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 24px', background: 'rgba(10,22,40,0.95)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', borderBottom: '1px solid rgba(0,170,255,0.15)', boxShadow: '0 2px 30px rgba(0,0,0,0.6), 0 1px 0 rgba(0,170,255,0.08)', flexShrink: 0 },
+  header:      { display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(10,22,40,0.95)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', borderBottom: '1px solid rgba(0,170,255,0.15)', boxShadow: '0 2px 30px rgba(0,0,0,0.6), 0 1px 0 rgba(0,170,255,0.08)', flexShrink: 0 },
   headerLeft:  { display: 'flex', flexDirection: 'column' },
-  logo:        { fontSize: '22px', fontWeight: 900, letterSpacing: '4px', background: 'linear-gradient(90deg, #00aaff, #00ffcc)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' },
+  logo:        { fontWeight: 900, letterSpacing: '4px', background: 'linear-gradient(90deg, #00aaff, #00ffcc)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' },
   tagline:     { fontSize: '11px', color: 'var(--text-muted)', letterSpacing: '2px', marginTop: '2px' },
-  headerRight: { display: 'flex', alignItems: 'center', gap: '20px' },
-  statCard:    { textAlign: 'center', padding: '6px 12px', borderRadius: '8px', transition: 'background 0.2s ease', cursor: 'default' },
-  statValue:   { fontSize: '24px', fontWeight: 700, fontFamily: 'JetBrains Mono', letterSpacing: '1px' },
+  statCard:    { textAlign: 'center', borderRadius: '8px', transition: 'background 0.2s ease', cursor: 'default' },
+  statValue:   { fontWeight: 700, fontFamily: 'JetBrains Mono', letterSpacing: '1px' },
   statLabel:   { fontSize: '9px', letterSpacing: '2px', color: 'var(--text-muted)', marginTop: '3px', textTransform: 'uppercase' },
   statusDot:   { display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 16px', borderRadius: '20px', fontSize: '11px', fontWeight: 700, letterSpacing: '2px', position: 'relative' },
   statusPulse: { width: '8px', height: '8px', borderRadius: '50%', background: 'white', animation: 'blink 1.5s infinite' },
-  body:        { display: 'flex', flex: 1, overflow: 'hidden' },
-  mapPanel:    { flex: 1, position: 'relative', overflow: 'hidden' },
   mapLoading:  { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '16px', color: 'var(--text-secondary)' },
   loadingSpinner: { width: '40px', height: '40px', border: '3px solid var(--border)', borderTop: '3px solid var(--accent-blue)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' },
-  legend:      { position: 'absolute', bottom: '20px', left: '20px', background: 'rgba(6,13,24,0.85)', border: '1px solid rgba(0,170,255,0.15)', borderRadius: '12px', padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: '10px', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', boxShadow: '0 4px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04)', zIndex: 1000 },
+  legend:      { position: 'absolute', background: 'rgba(6,13,24,0.85)', border: '1px solid rgba(0,170,255,0.15)', borderRadius: '12px', display: 'flex', flexDirection: 'column', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', boxShadow: '0 4px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04)', zIndex: 1000 },
   legendItem:  { display: 'flex', alignItems: 'center', gap: '10px', fontSize: '12px', color: 'var(--text-secondary)' },
   legendDot:   { width: '10px', height: '10px', borderRadius: '50%' },
   // Sidebar
-  sidebar:     { width: '260px', display: 'flex', flexDirection: 'column', background: 'var(--bg-card)', borderRight: '1px solid var(--border)', flexShrink: 0 },
+  sidebar:     { display: 'flex', flexDirection: 'column', background: 'var(--bg-card)' },
   sidebarHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', borderBottom: '1px solid var(--border)', fontFamily: 'JetBrains Mono', fontSize: '12px' },
-  sidebarBody: { flex: 1, overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' },
   sidebarFooter: { padding: '8px 16px', borderTop: '1px solid var(--border)', textAlign: 'center' },
   hospitalCard: { borderRadius: '10px', padding: '10px 12px', border: '1px solid', display: 'flex', flexDirection: 'column', gap: '6px', transition: 'all 0.4s ease' },
   hospitalName: { fontSize: '11px', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.3 },
@@ -369,10 +389,10 @@ const styles = {
   prediction:     { fontSize: '10px', fontFamily: 'JetBrains Mono', fontWeight: 600 },
   hospitalLoad:   { fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'JetBrains Mono' },
   // Terminal
-  terminal:    { width: '300px', display: 'flex', flexDirection: 'column', background: 'var(--bg-card)', borderLeft: '1px solid var(--border)' },
+  terminal:    { display: 'flex', flexDirection: 'column', background: 'var(--bg-card)' },
   terminalHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', borderBottom: '1px solid var(--border)', fontFamily: 'JetBrains Mono', fontSize: '12px' },
   terminalBadge: { background: 'var(--bg-card2)', border: '1px solid var(--border)', borderRadius: '10px', padding: '2px 8px', fontSize: '10px', color: 'var(--text-muted)' },
-  terminalBody:   { flex: 1, overflowY: 'auto', padding: '12px', fontFamily: 'JetBrains Mono', fontSize: '11px', lineHeight: '1.8' },
+  terminalBody:   { flex: 1, overflowY: 'auto', fontFamily: 'JetBrains Mono', fontSize: '11px', lineHeight: '1.8' },
   terminalEmpty:  { color: 'var(--text-muted)', textAlign: 'center', marginTop: '40px' },
   terminalLine:   { wordBreak: 'break-word' },
 };

@@ -1,11 +1,12 @@
-const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
-const cors = require('cors');
-const { generateNodes, computeRoute } = require('./src/swarmEngine');
-const { admitSos, getAllHospitalStrains, findBestHospital } = require('./src/strainModel');
-const { validateSosPayload } = require('./src/validation');
-const { HOSPITALS } = require('./src/data/hospitals');
+import http from 'node:http';
+import { pathToFileURL } from 'node:url';
+import cors from 'cors';
+import express from 'express';
+import { Server } from 'socket.io';
+import { HOSPITALS } from './src/data/hospitals.js';
+import { processSos } from './src/sosService.js';
+import { getAllHospitalStrains } from './src/strainModel.js';
+import { generateNodes } from './src/swarmEngine.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 // The demo runs on a LAN (phone + laptop), so any origin is allowed unless restricted.
@@ -44,38 +45,21 @@ function createMeshGuardServer({ nodes = generateNodes(NODE_COUNT), log = consol
 
     // SOS raised from the mobile app
     socket.on('trigger_sos', (payload) => {
-      const result = validateSosPayload(payload);
+      const result = processSos(nodes, payload);
       if (!result.ok) {
         log(`[MeshGuard] Rejected SOS from ${socket.id}: ${result.error}`);
         socket.emit('sos_error', { message: result.error });
         return;
       }
-      const { lat, lng, type } = result.value;
-      log(`[MeshGuard] SOS received from ${socket.id}:`, result.value);
-
-      // Predictive model: pick the nearest hospital that is not critical
-      const targetHospital = findBestHospital({ lat, lng });
-      admitSos(targetHospital.id);
-
-      // Relay the SOS through the swarm towards that hospital
-      const trace = computeRoute(nodes, { lat, lng }, targetHospital);
 
       // Broadcast the trace and the updated strain to every connected client
-      io.emit('mesh_trace', {
-        origin: { lat, lng },
-        type,
-        trace,
-        timestamp: new Date().toISOString(),
-        targetHospital: {
-          id: targetHospital.id,
-          label: targetHospital.label,
-          status: targetHospital.status,
-        },
-      });
-      io.emit('hospital_strain_update', getAllHospitalStrains());
+      const { meshTrace, hospitals } = result;
+      io.emit('mesh_trace', meshTrace);
+      io.emit('hospital_strain_update', hospitals);
 
+      const { type, trace, targetHospital } = meshTrace;
       log(
-        `[MeshGuard] Routed to: ${targetHospital.label} (Strain: ${targetHospital.status}) | Trace: ${trace.length} hops`
+        `[MeshGuard] ${type} from ${socket.id} routed to ${targetHospital.label} (${targetHospital.status}) in ${trace.length - 1} hops`
       );
     });
 
@@ -87,7 +71,7 @@ function createMeshGuardServer({ nodes = generateNodes(NODE_COUNT), log = consol
   return { app, server, io, nodes };
 }
 
-if (require.main === module) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { server, io, nodes } = createMeshGuardServer();
 
   server.listen(PORT, () => {
@@ -102,4 +86,4 @@ if (require.main === module) {
   process.on('SIGTERM', shutdown);
 }
 
-module.exports = { createMeshGuardServer };
+export { createMeshGuardServer };

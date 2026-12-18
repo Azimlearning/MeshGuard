@@ -1,14 +1,14 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const {
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
   admitSos,
   getAllHospitalStrains,
   findBestHospital,
   getEffectiveLoad,
   resetState,
   CRITICAL_RATIO,
-} = require('../src/strainModel');
-const { HOSPITALS } = require('../src/data/hospitals');
+} from '../src/strainModel.js';
+import { HOSPITALS } from '../src/data/hospitals.js';
 
 test.beforeEach(() => resetState());
 
@@ -35,7 +35,8 @@ test('admitSos ignores unknown hospital ids', () => {
   assert.doesNotThrow(() => admitSos('does_not_exist'));
 });
 
-test('status escalates to WARNING and CRITICAL as load approaches capacity', () => {
+test('status escalates to WARNING and CRITICAL as load approaches capacity', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 }); // no decay: the load sits exactly on the threshold
   const pudu = HOSPITALS.find((h) => h.id === 'hosp_pudu'); // capacity 15
   for (let i = 0; i < Math.ceil(pudu.capacity * 0.6); i++) admitSos(pudu.id);
   assert.equal(byId(pudu.id).status, 'WARNING');
@@ -47,7 +48,8 @@ test('status escalates to WARNING and CRITICAL as load approaches capacity', () 
   assert.ok(critical.strainRatio <= 1, 'strain ratio is capped at 1');
 });
 
-test('minutesToCritical is predicted from the recent admission rate', () => {
+test('minutesToCritical is predicted from the recent admission rate', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
   admitSos('hosp_hkl'); // capacity 30 -> critical at 27; rate 0.5/min
   const hkl = byId('hosp_hkl');
   assert.ok(hkl.minutesToCritical > 0);

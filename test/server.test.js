@@ -1,11 +1,11 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { once } = require('node:events');
-const { io: connect } = require('socket.io-client');
-const { createMeshGuardServer } = require('../server');
-const { resetState } = require('../src/strainModel');
-const { generateNodes } = require('../src/swarmEngine');
-const { HOSPITALS } = require('../src/data/hospitals');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { io as connect } from 'socket.io-client';
+import { createMeshGuardServer } from '../server.js';
+import { resetState } from '../src/strainModel.js';
+import { generateNodes } from '../src/swarmEngine.js';
+import { HOSPITALS } from '../src/data/hospitals.js';
 
 let server;
 let io;

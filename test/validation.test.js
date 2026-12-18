@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { validateSosPayload } = require('../src/validation');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { validateSosPayload } from '../src/validation.js';
 
 test('accepts a valid payload and keeps the type', () => {
   assert.deepEqual(validateSosPayload({ lat: 3.1, lng: 101.7, type: 'FIRE' }), {

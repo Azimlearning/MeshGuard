@@ -1,0 +1,12 @@
+.env
+.env.*
+**/node_modules
+frontend/dist
+.tmp
+.agent
+.github
+Documentation
+architecture
+test
+server.js
+*.pem

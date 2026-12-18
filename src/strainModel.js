@@ -4,8 +4,8 @@
  * Satisfies the competition's predictive model requirement (Data Challenge 5.0).
  */
 
-const { HOSPITALS } = require('./data/hospitals');
-const { distance } = require('./swarmEngine');
+import { HOSPITALS } from './data/hospitals.js';
+import { distance } from './swarmEngine.js';
 
 // Exponential decay: each SOS load unit decays over time (60s half-life)
 const DECAY_HALF_LIFE_MS = 60 * 1000;
@@ -126,7 +126,7 @@ function findBestHospital(origin) {
   );
 }
 
-module.exports = {
+export {
   admitSos,
   getAllHospitalStrains,
   findBestHospital,

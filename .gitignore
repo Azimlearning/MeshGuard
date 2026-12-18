@@ -22,3 +22,6 @@ agents/
 Thumbs.db
 .vscode/
 .idea/
+
+# Vercel CLI link
+.vercel/

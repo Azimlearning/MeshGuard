@@ -52,4 +52,4 @@ const HOSPITALS = [
   },
 ];
 
-module.exports = { HOSPITALS };
+export { HOSPITALS };

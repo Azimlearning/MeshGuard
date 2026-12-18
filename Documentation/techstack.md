@@ -3,8 +3,9 @@
 MeshGuard is a decentralized Edge-Triage platform designed for disaster resilience. Below is the breakdown of our 4-layer technical architecture and the technologies that power them.
 
 ## 1. Backend (The Brain)
-- **Node.js**: Asynchronous runtime environment.
+- **Node.js**: Asynchronous runtime environment. The backend uses ES modules (`"type": "module"`).
 - **Express.js**: Lightweight HTTP framework used for the status API and hospital data endpoints.
+- **SOS handler** (`src/sosService.js`): `processSos()` validates an SOS, picks a hospital, records the admission and builds the route. The server and the hosted demo both call it.
 - **Swarm Engine**: Our custom-built routing logic that simulates **greedy geographic forwarding**: each phone relays only to neighbours within radio range (~1.6 km) that are closer to the target hospital. It handles virtual node generation and hop-by-hop mesh trace calculation.
 
 ## 2. Real-Time Layer (The Brainstem)
@@ -18,7 +19,7 @@ MeshGuard is a decentralized Edge-Triage platform designed for disaster resilien
 ## 3. Frontend (The User Face)
 - **React 19 & Vite**: Modern framework and build tool for high-performance UI components.
 - **Plain CSS + inline styles**: CSS custom properties in `index.css` drive our "Cyberpunk Dark Mode" aesthetic (no Tailwind).
-- **React-Leaflet / Leaflet.js**: Handles the cartographic map layer.
+- **React-Leaflet / Leaflet.js**: Handles the cartographic map layer. Tiles come from OpenStreetMap, and `VITE_TILE_URL` can point to another tile server.
 - **Leaflet SVG layers**: The `TraceAnimator` draws Polylines and CircleMarkers hop by hop to show mesh hops.
 
 ## 4. Intelligence & Data
@@ -29,7 +30,7 @@ MeshGuard is a decentralized Edge-Triage platform designed for disaster resilien
 ---
 
 ### Key Differentiator
-MeshGuard operates with **$0 API costs**. All map tiles (CartoDB DarkMatter) and data sources are free or official government-provided datasets, making it an ideal "infrastructure-free" solution for emergency contexts.
+MeshGuard operates with **$0 API costs**. The map tiles (OpenStreetMap) and data sources are free or official government-provided datasets, making it an ideal "infrastructure-free" solution for emergency contexts.
 
 ---
 

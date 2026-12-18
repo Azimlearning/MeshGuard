@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const { generateNodes, computeRoute, distance, CENTER, RADIO_RANGE } = require('../src/swarmEngine');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateNodes, computeRoute, distance, CENTER, RADIO_RANGE } from '../src/swarmEngine.js';
 
 // Small deterministic PRNG (mulberry32) so routes are reproducible
 function seeded(seed) {

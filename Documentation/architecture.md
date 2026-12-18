@@ -43,7 +43,8 @@ Technical Standard Operating Procedures (SOPs). Each SOP documents the "why" and
 ### Layer 2 — Navigation (Decision Making)
 **`server.js`** acts as the routing/navigation layer:
 - Receives incoming events (`trigger_sos`) and validates them (`src/validation.js`)
-- Delegates computation to Layer 3 tools (`strainModel.js` picks the hospital, `swarmEngine.js` builds the route)
+- Hands each SOS to `processSos()` in `src/sosService.js`, which validates it, picks the hospital, records the admission and builds the route with the Layer 3 tools
+- The backend uses ES modules (`"type": "module"` in `package.json`)
 - Broadcasts outputs to all clients (`mesh_trace`, `hospital_strain_update`)
 
 ### Layer 3 — Tools (`src/`)
@@ -53,6 +54,7 @@ Deterministic, atomic, testable modules. Covered by the unit tests in `test/` (`
 |---|---|
 | `src/swarmEngine.js` | `generateNodes(count, rng)` + `computeRoute(nodes, origin, target, { maxHops, radioRange })` + `distance(a, b)` |
 | `src/strainModel.js` | `admitSos()`, `getAllHospitalStrains()`, `findBestHospital()`: decayed load, status, time-to-critical |
+| `src/sosService.js` | `processSos()`: the shared SOS handler (validate, pick hospital, admit, route). Used by `server.js` and the hosted demo |
 | `src/validation.js` | `validateSosPayload()` for incoming `trigger_sos` payloads |
 | `src/data/hospitals.js` | The 5 Kuala Lumpur hospitals (coordinates + capacity) |
 
@@ -80,7 +82,9 @@ Phone Browser (Mobile Client)                 Laptop Browser (Dashboard Client)
 │          │                                                    │
 │          ├── invalid ──► emit('sos_error', { message })       │
 │          │                                                    │
-│          └── findBestHospital() → admitSos() → computeRoute() │
+│          └── processSos()  (src/sosService.js)                │
+│                ├── findBestHospital() → admitSos()            │
+│                ├── computeRoute()                             │
 │                ├── io.emit('mesh_trace', ...)                 │
 │                └── io.emit('hospital_strain_update', ...)     │
 │                                                               │
@@ -123,7 +127,7 @@ Full payload shapes: `architecture/socket-events.md`.
 
 **Router:** React Router v7 (`<BrowserRouter>` + `<Routes>`)  
 **Map Library:** React-Leaflet + Leaflet.js  
-**Map Tile:** CartoDB DarkMatter (free, no API key required)
+**Map Tile:** OpenStreetMap (free, no API key). Set `VITE_TILE_URL` to use another tile server.
 
 ---
 
@@ -215,14 +219,15 @@ vhack/
 
 | Layer | Technology | Version | Reason |
 |---|---|---|---|
-| Backend Runtime | Node.js | 20+ (22 in `.nvmrc`) | Fast event loop, npm ecosystem |
+| Backend Runtime | Node.js | 20+ (22 in `.nvmrc`) | Fast event loop, npm ecosystem. ES modules |
 | Backend Framework | Express.js | ^5 | Lightweight HTTP + middleware |
 | Real-time | Socket.io | ^4 | Reliable WS with auto-reconnect |
 | Frontend Framework | React | ^19 | Component model, ecosystem |
 | Frontend Build | Vite | ^7 | Fast HMR, zero-config |
 | Routing | React Router | ^7 | `/mobile` and `/dashboard` views |
 | Mapping | React-Leaflet / Leaflet | ^5/^1 | Free, open-source, offline-capable |
-| Map Tiles | CartoDB DarkMatter | CDN | No API key, dark theme |
+| Map Tiles | OpenStreetMap | CDN | No API key. Overridable with `VITE_TILE_URL` |
+| Hosted demo | Vercel (static) | — | Frontend build with `VITE_DEMO=1`; the engine runs in the browser |
 | CSS | Vanilla CSS | — | `index.css` custom properties + inline styles (no Tailwind) |
 | Data | KKMNow / OpenDOSM | Static JS module | Official Malaysian Public Health data, simplified |
 | Algorithm | Exponential Decay | — | Predictive strain modeling |
@@ -256,6 +261,8 @@ vhack/
 |---|---|---|---|
 | 2026-03-06 | Port 3000 conflict with system process | Changed backend port to 3001 | server.js + progress.md |
 | 2026-03-06 | CartoDB tiles require no API key | Confirmed — no key needed | architecture.md |
+| 2026-12-19 | Hosted demo needs the SOS handling in the browser too | Moved the SOS steps into `src/sosService.js` (`processSos`) and shared it with `server.js` | architecture.md, socket-events.md |
+| 2026-12-19 | Map tiles hard-coded to CartoDB | Switched to OpenStreetMap, overridable with `VITE_TILE_URL` | architecture.md, frontend-routing.md, techstack.md |
 | 2026-12-19 | Routing jumped to the globally nearest node each hop, ignoring range | Rewrote `computeRoute()` as greedy geographic forwarding with `RADIO_RANGE` | swarm-engine.md |
 | 2026-12-19 | Hidden `base_0` node no longer used once hospitals became targets | Removed from `generateNodes()` | swarm-engine.md, socket-events.md |
 | 2026-12-19 | `trigger_sos` payloads were not validated | Added `src/validation.js` + `sos_error` event | socket-events.md |

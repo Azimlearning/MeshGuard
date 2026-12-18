@@ -1,0 +1,66 @@
+/* Hosted-demo frame around the two pages. Loaded only with DemoShell. */
+.demo-shell { display: flex; flex-direction: column; height: 100%; }
+
+.demo-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  height: 48px; flex-shrink: 0; padding: 0 16px;
+  background: var(--bg-dark); border-bottom: 1px solid var(--border);
+}
+.demo-nav { display: flex; align-self: stretch; gap: 4px; }
+.demo-nav a {
+  display: flex; align-items: center; padding: 0 12px;
+  font-size: 13px; font-weight: 500; white-space: nowrap; text-decoration: none;
+  color: var(--text-secondary); border-bottom: 2px solid transparent;
+}
+.demo-nav a:hover { color: var(--text-primary); }
+.demo-nav a.active { color: var(--text-primary); border-bottom-color: var(--accent-blue); }
+.demo-nav a:focus-visible { outline-offset: -3px; }
+
+/* The button keeps its 44px touch target; the visible pill inside is smaller */
+.demo-surge { background: none; border: 0; padding: 0; font: inherit; }
+.demo-surge span {
+  display: block; padding: 7px 14px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+  color: #fff; background: #c81e4a;
+}
+
+.demo-main { display: flex; flex: 1; min-height: 0; }
+.demo-page { flex: 1; min-width: 0; height: 100%; }
+
+/* The help launcher floats at the bottom right: leave it room at the end of each page */
+.demo-page .phone-content { padding-bottom: 76px; }
+
+@media (max-width: 899px) {
+  .demo-page .dash-root { padding-bottom: 76px; }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .demo-page .dash-feed-body { padding-bottom: 76px; }
+}
+@media (max-width: 480px) {
+  .demo-bar { padding: 0 8px; gap: 4px; }
+  .demo-nav { gap: 0; }
+  .demo-nav a { padding: 0 6px; font-size: 12px; }
+  .demo-surge span { padding: 7px 9px; font-size: 12px; }
+}
+
+/* Phone docked beside the dashboard (width >= 1200px, see DemoShell.jsx) */
+.demo-dock {
+  flex-shrink: 0; width: 372px; padding: 16px 16px 76px;
+  background: var(--bg-dark); border-left: 1px solid var(--border);
+}
+.demo-phone {
+  height: 100%; max-height: 740px; overflow: hidden;
+  border: 6px solid #1c2a3d; border-radius: 32px; background: #020812;
+}
+/* The dock takes the feed's room, so the feed moves below the map */
+@media (max-width: 1599px) {
+  .demo-docked .dash-body {
+    display: grid; grid-template: minmax(0, 1fr) 200px / 260px minmax(0, 1fr);
+  }
+  .demo-docked .dash-strain { grid-row: 1 / 3; }
+  .demo-docked .dash-feed { width: auto; min-height: 0; border-left: 0; border-top: 1px solid var(--border); }
+}
+/* Too narrow for the tagline and the stats on one line */
+@media (min-width: 1200px) and (max-width: 1299px) {
+  .demo-docked .dash-tagline { display: none; }
+}

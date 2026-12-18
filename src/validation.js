@@ -26,4 +26,4 @@ function validateSosPayload(payload) {
   return { ok: true, value: { lat, lng, type: type ? type.trim() || 'SOS' : 'SOS' } };
 }
 
-module.exports = { validateSosPayload };
+export { validateSosPayload };

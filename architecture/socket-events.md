@@ -96,10 +96,14 @@ Gives each connecting client the full virtual swarm graph and hospital list so i
 Payloads are checked by `validateSosPayload()` in `src/validation.js`. An invalid payload is ignored (no routing, no admission, no broadcast) and the sender receives an `sos_error` event.
 
 ### Server handling
-1. `findBestHospital({ lat, lng })` (`src/strainModel.js`) picks the nearest hospital that is not `CRITICAL` (falls back to the nearest hospital if all are critical).
-2. `admitSos(hospital.id)` records the admission against that hospital's load.
-3. `computeRoute(nodes, { lat, lng }, hospital)` (`src/swarmEngine.js`) builds the relay trace.
-4. The server broadcasts `mesh_trace`, then `hospital_strain_update`.
+The handler calls `processSos(nodes, payload)` in `src/sosService.js`. The same function runs in the hosted demo, so both behave alike. It:
+
+1. Validates the payload with `validateSosPayload()`.
+2. Calls `findBestHospital({ lat, lng })` (`src/strainModel.js`), which picks the nearest hospital that is not `CRITICAL` (falls back to the nearest hospital if all are critical).
+3. Calls `admitSos(hospital.id)` to record the admission against that hospital's load.
+4. Calls `computeRoute(nodes, { lat, lng }, hospital)` (`src/swarmEngine.js`) to build the relay trace.
+
+The server then broadcasts `mesh_trace`, followed by `hospital_strain_update`.
 
 ---
 
