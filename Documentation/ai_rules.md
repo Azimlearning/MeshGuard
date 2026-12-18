@@ -11,7 +11,7 @@
 1. **Data-First**: Define or confirm data schemas in `prd.md` / `architecture.md` **before** writing any tool or component that consumes that data.
 2. **SOP-First**: If the logic of a subsystem changes, update the relevant `architecture/` SOP **before** changing the code.
 3. **No Guessing**: Never infer or hallucinate business logic. If unsure about a requirement, ask. Check `prd.md` first.
-4. **Atomic Tools**: Functions in `src/` and `tools/` must be small, single-responsibility, and independently testable.
+4. **Atomic Tools**: Functions in `src/` must be small, single-responsibility, and independently testable (unit tests live in `test/`, run with `npm test`).
 5. **No Secrets in Code**: API keys and env variables MUST live in `.env`. Never hardcode secrets. Confirm `.env` is in `.gitignore`.
 
 ---
@@ -48,7 +48,7 @@
 ## 🏗️ Architecture Constraints
 
 ### Protocol 0 — Initialization Gate
-No scripts are written in `tools/` until:
+No Layer 3 code is written in `src/` until:
 - [ ] Discovery Questions are answered (see `prd.md` Section 1–4)
 - [ ] Data Schemas are defined (see `prd.md` Section 6)
 - [ ] `plan.md` has an approved Blueprint
@@ -66,9 +66,9 @@ All routing is simulated server-side. The "mesh" is virtual.
 When an error occurs:
 1. Read the full stack trace
 2. Identify the failing file and function
-3. Fix the code in `src/` or `tools/`
+3. Fix the code in `src/`
 4. Re-test
-5. Document the root cause and fix in `architecture.md` Section 10 (Self-Annealing Log)
+5. Document the root cause and fix in `architecture.md` Section 11 (Self-Annealing Log)
 
 ---
 
@@ -76,8 +76,8 @@ When an error occurs:
 
 | Principle | Specification |
 |---|---|
-| **Color Palette** | Background: `#0a0f1e` (deep navy), Accent: `#00e5ff` (cyan), Danger: `#ff1744` (red) |
-| **Typography** | UI: System sans-serif / Roboto; Terminal: `JetBrains Mono` (monospace) |
+| **Color Palette** | Background: `#020408` (deep navy), Accent: `#00ffcc` (cyan) / `#00aaff` (blue), Danger: `#ff3366` (red) — see CSS variables in `frontend/src/index.css` |
+| **Typography** | UI: `Inter` (sans-serif); Terminal: `JetBrains Mono` (monospace) |
 | **Animations** | Smooth, purposeful. No janky transitions. Pulse animations on active nodes. |
 | **Font Size (Mobile)** | Minimum `16px` touch targets are `48px` min height |
 | **Map Tiles** | CartoDB DarkMatter — dark background, no bright colors that clash |

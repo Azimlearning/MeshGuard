@@ -1,14 +1,23 @@
 {
   "name": "meshguard",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "description": "MeshGuard backend: Socket.IO hub, swarm routing simulation and hospital strain model (V-HACK 2026 hackathon entry)",
+  "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev:server": "node server.js",
-    "dev:frontend": "cd frontend && npm run dev",
     "app": "node server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev:server": "node --watch server.js",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test": "node --test",
+    "check": "npm test && npm --prefix frontend run lint && npm --prefix frontend run build"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Azimlearning/MeshGuard.git"
   },
   "keywords": [],
   "author": "",
@@ -18,5 +27,8 @@
     "cors": "^2.8.6",
     "express": "^5.2.1",
     "socket.io": "^4.8.3"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
   }
 }

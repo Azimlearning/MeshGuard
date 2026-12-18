@@ -1,5 +1,7 @@
 # MeshGuard Progress Log
 
+> **Historical log** from the first build session (2026-03-06). Later changes (predictive hospital strain model, hospitals replacing the `base_0` First Responder HQ node, range-limited routing, tests and CI) are not recorded here; see `README.md` and `Documentation/architecture.md`.
+
 ## Session: 2026-03-06
 
 ### ✅ Task 1: Setup and Initialization — COMPLETE
@@ -50,4 +52,4 @@
 - Mobile App URL: http://localhost:4000/mobile (open on iPhone via network IP)
 
 ## Network IP for iPhone
-Use http://172.18.62.59:4000/mobile on iPhone Safari (same Wi-Fi network required)
+Use http://<laptop-LAN-IP>:4000/mobile on iPhone Safari (same Wi-Fi network required)

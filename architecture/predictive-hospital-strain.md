@@ -1,5 +1,13 @@
 # Design: Predictive Hospital Strain & Intelligent Routing (Option 1)
 
+> **Status: Implemented.** This was the design written before the feature was built; it is kept for context. Where the final code differs:
+> - Hospital data lives in `src/data/hospitals.js` (5 KL hospitals, `capacity` in emergency bed equivalents), not `hospitals.json`.
+> - Load is not a plain count: `src/strainModel.js` sums admissions with exponential decay (60 s half-life, 5 min window). Statuses are `NORMAL` (< 0.6), `WARNING` (≥ 0.6) and `CRITICAL` (≥ 0.9).
+> - Time-to-critical predicts minutes until the ratio reaches **0.9**, using the admission rate over the last 2 minutes.
+> - Hospital selection is `findBestHospital()` in `src/strainModel.js` (nearest non-critical hospital, or nearest overall if all are critical). `computeRoute()` in `src/swarmEngine.js` then relays the SOS towards that hospital.
+> - The `base_0` First Responder HQ node mentioned below no longer exists; the hospitals are the only routing targets.
+> - Event contracts: see `architecture/socket-events.md` (`hospital_strain_update`, `targetHospital` in `mesh_trace`).
+
 ## 1. Context & Purpose
 **SDG Alignment:** SDG 3 (Good Health and Well-being)
 **Goal:** Enhance the MeshGuard MVP with a predictive model that uses real Malaysian public data (OpenDOSM/KKMNow) to forecast hospital strain during an emergency, and automatically redirect distress routing if a facility becomes overwhelmed. 

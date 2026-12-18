@@ -4,90 +4,102 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 const { generateNodes, computeRoute } = require('./src/swarmEngine');
 const { admitSos, getAllHospitalStrains, findBestHospital } = require('./src/strainModel');
+const { validateSosPayload } = require('./src/validation');
 const { HOSPITALS } = require('./src/data/hospitals');
 
-const app = express();
-app.use(cors());
-app.use(express.json());
+const PORT = Number(process.env.PORT) || 3001;
+// The demo runs on a LAN (phone + laptop), so any origin is allowed unless restricted.
+const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
+const NODE_COUNT = 150;
 
-const server = http.createServer(app);
+/**
+ * Builds the HTTP + Socket.IO server without starting it, so tests can run it on any port.
+ * @param {{ nodes?: Array, log?: (...args: unknown[]) => void }} [options]
+ */
+function createMeshGuardServer({ nodes = generateNodes(NODE_COUNT), log = console.log } = {}) {
+  const app = express();
+  app.use(cors({ origin: CORS_ORIGIN }));
+  app.use(express.json());
 
-const io = new Server(server, {
-  cors: {
-    origin: '*',
-    methods: ['GET', 'POST'],
-  },
-});
-
-// Health check endpoint
-app.get('/status', (req, res) => {
-  res.json({ status: 'MeshGuard Backend Online', timestamp: new Date().toISOString() });
-});
-
-// Hospital strain API endpoint (for direct polling if needed)
-app.get('/hospitals', (req, res) => {
-  res.json(getAllHospitalStrains());
-});
-
-// Generate swarm nodes (citizen nodes only, no base — hospitals are the bases now)
-const swarmNodes = generateNodes(150);
-
-io.on('connection', (socket) => {
-  console.log(`[MeshGuard] User connected: ${socket.id}`);
-
-  // Send both swarm nodes and hospital data to new clients
-  socket.emit('matrix_sync', {
-    nodes: swarmNodes,
-    hospitals: getAllHospitalStrains(),
+  // Health check endpoint
+  app.get('/status', (req, res) => {
+    res.json({ status: 'MeshGuard Backend Online', timestamp: new Date().toISOString() });
   });
 
-  // Listen for SOS trigger from the mobile app
-  socket.on('trigger_sos', (payload) => {
-    console.log(`[MeshGuard] SOS received from ${socket.id}:`, payload);
+  // Hospital strain snapshot (for direct polling if needed)
+  app.get('/hospitals', (req, res) => {
+    res.json(getAllHospitalStrains());
+  });
 
-    const { lat, lng, type } = payload;
+  const server = http.createServer(app);
+  const io = new Server(server, {
+    cors: { origin: CORS_ORIGIN, methods: ['GET', 'POST'] },
+  });
 
-    // === PREDICTIVE MODEL: find the best available hospital ===
-    const targetHospital = findBestHospital({ lat, lng });
+  io.on('connection', (socket) => {
+    log(`[MeshGuard] User connected: ${socket.id}`);
 
-    // Register the admission against the chosen hospital's load
-    admitSos(targetHospital.id);
+    // Send swarm nodes and hospital data to the new client
+    socket.emit('matrix_sync', { nodes, hospitals: getAllHospitalStrains() });
 
-    // Compute the routing trace via swarm engine toward the target hospital
-    const trace = computeRoute(swarmNodes, { lat, lng }, targetHospital);
+    // SOS raised from the mobile app
+    socket.on('trigger_sos', (payload) => {
+      const result = validateSosPayload(payload);
+      if (!result.ok) {
+        log(`[MeshGuard] Rejected SOS from ${socket.id}: ${result.error}`);
+        socket.emit('sos_error', { message: result.error });
+        return;
+      }
+      const { lat, lng, type } = result.value;
+      log(`[MeshGuard] SOS received from ${socket.id}:`, result.value);
 
-    // Get the updated strain snapshot after admission
-    const hospitalStrains = getAllHospitalStrains();
+      // Predictive model: pick the nearest hospital that is not critical
+      const targetHospital = findBestHospital({ lat, lng });
+      admitSos(targetHospital.id);
 
-    // Broadcast the trace + updated hospital strains to ALL connected clients
-    io.emit('mesh_trace', {
-      origin: { lat, lng },
-      type: type || 'SOS',
-      trace,
-      timestamp: new Date().toISOString(),
-      targetHospital: {
-        id: targetHospital.id,
-        label: targetHospital.label,
-        status: targetHospital.status,
-      },
+      // Relay the SOS through the swarm towards that hospital
+      const trace = computeRoute(nodes, { lat, lng }, targetHospital);
+
+      // Broadcast the trace and the updated strain to every connected client
+      io.emit('mesh_trace', {
+        origin: { lat, lng },
+        type,
+        trace,
+        timestamp: new Date().toISOString(),
+        targetHospital: {
+          id: targetHospital.id,
+          label: targetHospital.label,
+          status: targetHospital.status,
+        },
+      });
+      io.emit('hospital_strain_update', getAllHospitalStrains());
+
+      log(
+        `[MeshGuard] Routed to: ${targetHospital.label} (Strain: ${targetHospital.status}) | Trace: ${trace.length} hops`
+      );
     });
 
-    // Broadcast the updated hospital strain data
-    io.emit('hospital_strain_update', hospitalStrains);
-
-    console.log(
-      `[MeshGuard] Routed to: ${targetHospital.label} (Strain: ${targetHospital.status}) | Trace: ${trace.length} hops`
-    );
+    socket.on('disconnect', () => {
+      log(`[MeshGuard] User disconnected: ${socket.id}`);
+    });
   });
 
-  socket.on('disconnect', () => {
-    console.log(`[MeshGuard] User disconnected: ${socket.id}`);
-  });
-});
+  return { app, server, io, nodes };
+}
 
-const PORT = process.env.PORT || 3001;
-server.listen(PORT, () => {
-  console.log(`\n🌐 MeshGuard Backend running on http://localhost:${PORT}`);
-  console.log(`📡 ${swarmNodes.length} virtual citizen nodes active in swarm matrix`);
-  console.log(`🏥 ${HOSPITALS.length} hospitals online with strain prediction model\n`);
-});
+if (require.main === module) {
+  const { server, io, nodes } = createMeshGuardServer();
+
+  server.listen(PORT, () => {
+    console.log(`\n🌐 MeshGuard Backend running on http://localhost:${PORT}`);
+    console.log(`📡 ${nodes.length} virtual citizen nodes active in swarm matrix`);
+    console.log(`🏥 ${HOSPITALS.length} hospitals online with strain prediction model\n`);
+  });
+
+  // io.close() disconnects all sockets and also closes the underlying HTTP server
+  const shutdown = () => io.close(() => process.exit(0));
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+module.exports = { createMeshGuardServer };

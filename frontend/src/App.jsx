@@ -2,7 +2,6 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Dashboard from './pages/Dashboard';
 import MobileApp from './pages/MobileApp';
 import 'leaflet/dist/leaflet.css';
-import './index.css';
 
 function App() {
   return (

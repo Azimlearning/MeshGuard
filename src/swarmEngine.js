@@ -1,123 +1,111 @@
 /**
  * MeshGuard Swarm Engine
- * Handles virtual node generation and the decentralized mesh routing algorithm.
- * Simulates a gossip/flood routing protocol with TTL to prevent infinite bouncing.
+ * Generates virtual citizen nodes and simulates SOS relaying across them using
+ * greedy geographic forwarding with a hop limit (TTL).
+ *
+ * Coordinates are plain lat/lng degrees. Over a city-sized area the Euclidean
+ * distance in degrees is a good enough proxy for "closer / further", so no
+ * great-circle maths is needed for routing decisions.
  */
 
-const CENTER = { lat: 3.139, lng: 101.6869 }; // Kuala Lumpur city center
-const SPREAD_RADIUS = 0.06; // ~6km radius spread
+const CENTER = { lat: 3.139, lng: 101.6869 }; // Kuala Lumpur city centre
+const SPREAD_RADIUS = 0.06; // ~6.6 km spread around the centre
+const RADIO_RANGE = 0.015; // ~1.6 km: how far one phone can relay a message
+const DEFAULT_MAX_HOPS = 20;
 
 /**
- * Generates a given number of virtual "citizen" nodes spread around the center.
- * @param {number} count - Number of nodes to generate
- * @returns {Array} Array of node objects
+ * Generates virtual "citizen" nodes spread randomly around the centre.
+ * Hospitals (see data/hospitals.js) are the routing targets, so no base node is created here.
+ * @param {number} count - Number of citizen nodes
+ * @param {() => number} rng - Random source in [0, 1); injectable for deterministic tests
+ * @returns {Array<{id: string, lat: number, lng: number, isBase: false}>}
  */
-function generateNodes(count = 150) {
-    const nodes = [];
-
-    // First node is always the First Responder Base
+function generateNodes(count = 150, rng = Math.random) {
+  const nodes = [];
+  for (let i = 0; i < count; i++) {
+    const angle = rng() * 2 * Math.PI;
+    // sqrt gives a uniform density over the disc instead of clustering at the centre
+    const radius = Math.sqrt(rng()) * SPREAD_RADIUS;
     nodes.push({
-        id: 'base_0',
-        lat: CENTER.lat,
-        lng: CENTER.lng,
-        isBase: true,
-        label: 'First Responder HQ',
+      id: `node_${i}`,
+      lat: CENTER.lat + radius * Math.cos(angle),
+      lng: CENTER.lng + radius * Math.sin(angle),
+      isBase: false,
     });
-
-    for (let i = 1; i < count; i++) {
-        // Use random angle and radius for natural, non-grid distribution
-        const angle = Math.random() * 2 * Math.PI;
-        const radius = Math.random() * SPREAD_RADIUS;
-
-        nodes.push({
-            id: `node_${i}`,
-            lat: CENTER.lat + radius * Math.cos(angle),
-            lng: CENTER.lng + radius * Math.sin(angle),
-            isBase: false,
-        });
-    }
-
-    return nodes;
+  }
+  return nodes;
 }
 
 /**
- * Calculates the Haversine distance between two lat/lng points (approximate for short distances).
- * @param {Object} a - { lat, lng }
- * @param {Object} b - { lat, lng }
- * @returns {number} Distance in degrees (proxy for speed)
+ * Euclidean distance between two points, in degrees.
+ * @param {{lat: number, lng: number}} a
+ * @param {{lat: number, lng: number}} b
+ * @returns {number}
  */
 function distance(a, b) {
-    const dLat = a.lat - b.lat;
-    const dLng = a.lng - b.lng;
-    return Math.sqrt(dLat * dLat + dLng * dLng);
+  return Math.hypot(a.lat - b.lat, a.lng - b.lng);
+}
+
+function toHop(point, hopIndex) {
+  return {
+    nodeId: point.id,
+    lat: point.lat,
+    lng: point.lng,
+    hopIndex,
+    label: point.label || null,
+    isHospital: Boolean(point.isHospital),
+  };
 }
 
 /**
- * Simulates the mesh routing: a greedy hop-by-hop algorithm.
- * Each hop picks the neighbor closest to the base that hasn't been visited.
- * This mimics a simplified gossip/greedy forwarding protocol.
+ * Simulates relaying an SOS through the mesh with greedy geographic forwarding.
  *
- * @param {Array} nodes - All swarm nodes
- * @param {Object} origin - SOS origin { lat, lng }
- * @param {Object} base - The First Responder base node
- * @param {number} maxHops - Max allowed hops (TTL)
- * @returns {Array} Ordered array of hop objects { nodeId, lat, lng, hopIndex }
+ * Starting at the node nearest the SOS origin, each hop forwards to the unvisited
+ * neighbour (within radio range) that is closest to the target, as long as it is
+ * strictly closer than the current node. Relaying stops when the target is within
+ * radio range, when no neighbour makes progress (edge of the swarm), or when the
+ * hop limit is reached. The last node then hands off to the target, so the trace
+ * always ends at the target.
+ *
+ * @param {Array} nodes - Citizen nodes
+ * @param {{lat: number, lng: number}} origin - Where the SOS was raised
+ * @param {{id: string, lat: number, lng: number, label?: string}} target - Destination (a hospital)
+ * @param {{maxHops?: number, radioRange?: number}} [options]
+ * @returns {Array<{nodeId: string, lat: number, lng: number, hopIndex: number, label: string|null}>}
  */
-function computeRoute(nodes, origin, base, maxHops = 12) {
-    const visited = new Set();
-    const trace = [];
+function computeRoute(nodes, origin, target, options = {}) {
+  const { maxHops = DEFAULT_MAX_HOPS, radioRange = RADIO_RANGE } = options;
+  if (!nodes.length) return [toHop(target, 0)];
 
-    // Step 1: find the closest node to the SOS origin
-    let current = nodes.reduce((closest, node) => {
-        return distance(origin, node) < distance(origin, closest) ? node : closest;
-    });
+  let current = nodes.reduce((closest, node) =>
+    distance(origin, node) < distance(origin, closest) ? node : closest
+  );
+  const visited = new Set([current.id]);
+  const trace = [toHop(current, 0)];
 
-    visited.add(current.id);
-    trace.push({
-        nodeId: current.id,
-        lat: current.lat,
-        lng: current.lng,
-        hopIndex: 0,
-        label: current.label || null,
-    });
+  for (let hop = 1; hop <= maxHops; hop++) {
+    const currentDist = distance(current, target);
+    if (currentDist <= radioRange) break;
 
-    // Greedy hop towards the base
-    for (let hop = 1; hop <= maxHops; hop++) {
-        if (current.isBase || current.id === base.id) break;
-
-        // Find unvisited neighbors closest to the base
-        const nextHop = nodes
-            .filter((n) => !visited.has(n.id))
-            .reduce((best, node) => {
-                return distance(node, base) < distance(best, base) ? node : best;
-            });
-
-        visited.add(nextHop.id);
-        trace.push({
-            nodeId: nextHop.id,
-            lat: nextHop.lat,
-            lng: nextHop.lng,
-            hopIndex: hop,
-            label: nextHop.label || null,
-        });
-
-        current = nextHop;
-
-        if (nextHop.isBase || nextHop.id === base.id) break;
+    let next = null;
+    let nextDist = currentDist;
+    for (const node of nodes) {
+      if (visited.has(node.id) || distance(current, node) > radioRange) continue;
+      const d = distance(node, target);
+      if (d < nextDist) {
+        next = node;
+        nextDist = d;
+      }
     }
+    if (!next) break;
 
-    // Ensure the trace always ends at the base
-    if (trace[trace.length - 1].nodeId !== base.id) {
-        trace.push({
-            nodeId: base.id,
-            lat: base.lat,
-            lng: base.lng,
-            hopIndex: trace.length,
-            label: base.label,
-        });
-    }
+    visited.add(next.id);
+    trace.push(toHop(next, hop));
+    current = next;
+  }
 
-    return trace;
+  trace.push(toHop(target, trace.length));
+  return trace;
 }
 
-module.exports = { generateNodes, computeRoute, CENTER };
+module.exports = { generateNodes, computeRoute, distance, CENTER, RADIO_RANGE };

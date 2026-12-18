@@ -3,10 +3,18 @@ import { MapContainer, TileLayer, CircleMarker, Polyline, useMap, Marker, Toolti
 import { io } from 'socket.io-client';
 import L from 'leaflet';
 
+const DEFAULT_CENTER = [3.139, 101.6869];
+
 // ── Hospital icon factory ──────────────────────────────────────────────────────
+// Icons are cached per status: react-leaflet calls marker.setIcon() whenever the
+// icon prop changes identity, so building a fresh divIcon on every render would
+// rebuild every hospital marker's DOM on each log line / state update.
+const HOSPITAL_COLORS = { NORMAL: '#00ff88', WARNING: '#ffc107', CRITICAL: '#ff3366' };
+const hospitalIconCache = {};
+
 function getHospitalIcon(status) {
-  const colors = { NORMAL: '#00ff88', WARNING: '#ffc107', CRITICAL: '#ff3366' };
-  const color = colors[status] || '#00ff88';
+  const color = HOSPITAL_COLORS[status] || HOSPITAL_COLORS.NORMAL;
+  if (hospitalIconCache[color]) return hospitalIconCache[color];
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40">
       <defs>
@@ -21,24 +29,26 @@ function getHospitalIcon(status) {
       <rect x="14" y="9" width="4" height="14" rx="1" fill="${color}"/>
       <rect x="9" y="14" width="14" height="4" rx="1" fill="${color}"/>
     </svg>`;
-  return L.divIcon({
+  hospitalIconCache[color] = L.divIcon({
     html: svg,
     iconSize: [32, 40],
     iconAnchor: [16, 38],
     className: '',
   });
+  return hospitalIconCache[color];
 }
 
 // ── Animated trace component: draws hops one by one ──────────────────────────
+// The parent remounts this component (via `key`) for every new trace, so the
+// reveal counter always starts at 0; pending timers are cleared on unmount.
 function TraceAnimator({ trace }) {
-  const [visibleHops, setVisibleHops] = useState([]);
+  const [visibleCount, setVisibleCount] = useState(0);
   useEffect(() => {
-    if (!trace || trace.length === 0) return;
-    setVisibleHops([]);
-    trace.forEach((hop, i) => {
-      setTimeout(() => { setVisibleHops((prev) => [...prev, hop]); }, i * 200);
-    });
+    const timers = trace.map((_, i) => setTimeout(() => setVisibleCount(i + 1), i * 200));
+    return () => timers.forEach(clearTimeout);
   }, [trace]);
+
+  const visibleHops = trace.slice(0, visibleCount);
 
   const lines = [];
   for (let i = 0; i < visibleHops.length - 1; i++) {
@@ -50,7 +60,7 @@ function TraceAnimator({ trace }) {
         <Polyline key={i} positions={pos} pathOptions={{ color: '#00ffcc', weight: 2.5, opacity: 0.9 }} />
       ))}
       {visibleHops.map((hop, i) => (
-        <CircleMarker key={hop.nodeId + i} center={[hop.lat, hop.lng]} radius={hop.isHospital ? 14 : 6}
+        <CircleMarker key={`${hop.nodeId}-${i}`} center={[hop.lat, hop.lng]} radius={hop.isHospital ? 14 : 6}
           pathOptions={{ color: hop.isHospital ? '#00ff88' : '#00ffcc', fillColor: hop.isHospital ? '#00ff88' : '#00ffcc', fillOpacity: 0.9, weight: 2 }} />
       ))}
     </>
@@ -153,7 +163,7 @@ function HospitalSidebar({ hospitals }) {
 export default function Dashboard() {
   const [nodes, setNodes] = useState([]);
   const [hospitals, setHospitals] = useState([]);
-  const [currentTrace, setCurrentTrace] = useState([]);
+  const [currentTrace, setCurrentTrace] = useState({ id: 0, hops: [] });
   const [sosOrigin, setSosOrigin] = useState(null);
   const [logs, setLogs] = useState([]);
   const [stats, setStats] = useState({ totalSOS: 0, totalHops: 0, activeNodes: 0 });
@@ -166,6 +176,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     const socket = io();
+    const hopLogTimers = new Set();
 
     socket.on('connect', () => {
       setConnected(true);
@@ -180,20 +191,22 @@ export default function Dashboard() {
       if (h) addLog(`🏥 ${h.length} hospital nodes online — strain prediction active`, 'var(--accent-green)');
     });
 
-    socket.on('mesh_trace', ({ origin, type, trace, timestamp, targetHospital }) => {
+    socket.on('mesh_trace', ({ origin, type, trace, targetHospital }) => {
       setSosOrigin(origin);
-      setCurrentTrace(trace);
-      setStats((s) => ({ totalSOS: s.totalSOS + 1, totalHops: s.totalHops + trace.length, activeNodes: s.activeNodes }));
+      setCurrentTrace((prev) => ({ id: prev.id + 1, hops: trace }));
+      setStats((s) => ({ totalSOS: s.totalSOS + 1, totalHops: s.totalHops + Math.max(trace.length - 1, 0), activeNodes: s.activeNodes }));
       addLog(`⚠ ${type} at [${origin.lat.toFixed(4)}, ${origin.lng.toFixed(4)}]`, 'var(--accent-red)');
       if (targetHospital) {
         const tColor = targetHospital.status === 'CRITICAL' ? 'var(--accent-red)' : 'var(--accent-green)';
         addLog(`🏥 Routing → ${targetHospital.label} [${targetHospital.status}]`, tColor);
       }
       trace.forEach((hop, i) => {
-        setTimeout(() => {
+        const timer = setTimeout(() => {
+          hopLogTimers.delete(timer);
           addLog(`  [${hop.nodeId}] Signal received → forwarding (hop ${hop.hopIndex})`,
             hop.isHospital ? 'var(--accent-green)' : 'var(--accent-cyan)');
         }, i * 280);
+        hopLogTimers.add(timer);
       });
     });
 
@@ -206,10 +219,12 @@ export default function Dashboard() {
       addLog('Connection lost — attempting to reconnect...', 'var(--accent-amber)');
     });
 
-    return () => socket.disconnect();
+    return () => {
+      hopLogTimers.forEach(clearTimeout);
+      socket.off(); // drop listeners first so disconnect doesn't set state on an unmounted component
+      socket.disconnect();
+    };
   }, []);
-
-  const defaultCenter = [3.139, 101.6869];
 
   return (
     <div style={styles.root}>
@@ -238,7 +253,7 @@ export default function Dashboard() {
         {/* Map Panel */}
         <div style={styles.mapPanel}>
           {nodes.length > 0 && (
-            <MapContainer center={defaultCenter} zoom={13} style={{ width: '100%', height: '100%' }} zoomControl={false}>
+            <MapContainer center={DEFAULT_CENTER} zoom={13} style={{ width: '100%', height: '100%' }} zoomControl={false}>
               <TileLayer
                 url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
                 attribution='&copy; <a href="https://carto.com">CARTO</a>'
@@ -273,7 +288,7 @@ export default function Dashboard() {
               )}
 
               {/* Animated routing trace */}
-              <TraceAnimator trace={currentTrace} />
+              <TraceAnimator key={currentTrace.id} trace={currentTrace.hops} />
 
               {sosOrigin && <MapFitter sos={sosOrigin} />}
             </MapContainer>

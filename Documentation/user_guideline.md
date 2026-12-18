@@ -14,7 +14,7 @@ The central map displays the real-time state of the network.
   - <span style="color:#00ff88">●</span> **Normal:** Plenty of capacity.
   - <span style="color:#ffc107">●</span> **Warning:** Reaching high load.
   - <span style="color:#ff3366">●</span> **Critical:** Full capacity; new SOS signals are automatically diverted.
-- **SOS Origin Ping:** (The large pulsing red circle) Indicates the exact location where the emergency broadcast was initiated. It remains visible as a beacon for responders.
+- **SOS Origin Ping:** (The large red circle) Indicates the location where the emergency broadcast was initiated. It remains visible as a beacon for responders until the next SOS arrives.
 - **Mesh Traces:** When an SOS is triggered, a **Cyan Line** will visually "hop" through the nodes, showing the exact path the signal is taking across the city.
 
 ### 2. Hospital Strain (Left Sidebar)
@@ -34,16 +34,16 @@ A real-time terminal log showing every packet "hop" in the network.
 The Mobile App is a tactical interface for citizens to broadcast SOS signals when cellular and Wi-Fi networks are down.
 
 ### 1. Connectivity Status
-- **Peer Count:** Top right indicator showing how many nearby devices you are currently meshed with.
+- **Peer Count:** Top right indicator showing how many nearby devices you are currently meshed with (a simulated number in this demo).
 - **Offline Mode:** Confirms your device is communicating via P2P (Bluetooth/Wi-Fi Direct simulation).
 
 ### 2. Triggering an Emergency
 1. **Select Type:** Choose the nature of your emergency (🔥 Fire, 🚧 Trapped, 🩺 Medical, 🌊 Flood).
-2. **Broadcast SOS:** Press and hold the central pulsing button.
+2. **Broadcast SOS:** Tap the central pulsing button.
 3. **Trace Progress:** You will see a "Broadcasting" status as your signal hops through the mesh.
 
 ### 3. Delivery Confirmation
-Once your signal reaches a First Responder base:
+Once your signal reaches a hospital:
 - **Status Update:** Changes to "DELIVERED".
 - **Hop Count:** Shows exactly how many device-to-device "hops" were required.
 - **Assigned Hospital:** Displays the name and status of the hospital that has received your beacon and is preparing for your arrival.

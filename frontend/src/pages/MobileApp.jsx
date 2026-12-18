@@ -16,11 +16,19 @@ export default function MobileApp() {
     const [peerCount, setPeerCount] = useState(0);
     const [lastEvent, setLastEvent] = useState(null);
     const [assignedHospital, setAssignedHospital] = useState(null);
+    const [errorMessage, setErrorMessage] = useState('');
     const socketRef = useRef(null);
+    const resetTimerRef = useRef(null);
 
     useEffect(() => {
         const socket = io();
         socketRef.current = socket;
+
+        // Return the button to idle after a delay; a newer result replaces any pending reset.
+        const resetToIdleAfter = (ms) => {
+            clearTimeout(resetTimerRef.current);
+            resetTimerRef.current = setTimeout(() => setStatus('idle'), ms);
+        };
 
         socket.on('connect', () => {
             setConnected(true);
@@ -32,19 +40,38 @@ export default function MobileApp() {
         });
 
         socket.on('mesh_trace', ({ trace, type, timestamp, targetHospital }) => {
-            setHopCount(trace.length);
+            setHopCount(Math.max(trace.length - 1, 0));
             setStatus('sent');
             setAssignedHospital(targetHospital || null);
-            setLastEvent({ type, hops: trace.length, time: new Date(timestamp).toLocaleTimeString() });
-            setTimeout(() => setStatus('idle'), 4000);
+            setLastEvent({ type, hops: Math.max(trace.length - 1, 0), time: new Date(timestamp).toLocaleTimeString() });
+            resetToIdleAfter(4000);
         });
 
-        socket.on('disconnect', () => setConnected(false));
-        return () => socket.disconnect();
+        // Sent only to this socket when the backend rejects a trigger_sos payload.
+        socket.on('sos_error', ({ message } = {}) => {
+            setErrorMessage(message || 'Signal rejected');
+            setStatus('error');
+            resetToIdleAfter(3000);
+        });
+
+        socket.on('disconnect', () => {
+            setConnected(false);
+            // A broadcast in flight will never be answered on this connection.
+            setStatus((s) => (s === 'sending' ? 'idle' : s));
+        });
+
+        return () => {
+            clearTimeout(resetTimerRef.current);
+            socket.off(); // drop listeners first so disconnect doesn't set state after unmount
+            socket.disconnect();
+            socketRef.current = null;
+        };
     }, []);
 
     const triggerSOS = () => {
-        if (!connected || status === 'sending') return;
+        const socket = socketRef.current;
+        if (!socket || !connected || status === 'sending') return;
+        clearTimeout(resetTimerRef.current);
         setStatus('sending');
         setHopCount(0);
 
@@ -52,7 +79,7 @@ export default function MobileApp() {
         const originLat = 3.139 + (Math.random() - 0.5) * 0.05;
         const originLng = 101.6869 + (Math.random() - 0.5) * 0.05;
 
-        socketRef.current.emit('trigger_sos', {
+        socket.emit('trigger_sos', {
             lat: originLat,
             lng: originLng,
             type: selectedType,
@@ -61,6 +88,7 @@ export default function MobileApp() {
 
     const isSending = status === 'sending';
     const isSent = status === 'sent';
+    const isError = status === 'error';
 
     return (
         <div style={styles.root}>
@@ -92,6 +120,8 @@ export default function MobileApp() {
                 {EMERGENCY_TYPES.map((t) => (
                     <button
                         key={t.id}
+                        type="button"
+                        aria-pressed={selectedType === t.id}
                         style={{
                             ...styles.typeBtn,
                             border: selectedType === t.id
@@ -115,6 +145,7 @@ export default function MobileApp() {
             <div style={styles.btnWrapper}>
                 <button
                     id="sos-button"
+                    type="button"
                     aria-label={`Broadcast ${selectedType} emergency signal`}
                     style={{
                         ...styles.sosBtn,
@@ -145,6 +176,12 @@ export default function MobileApp() {
                                 <div style={styles.sosIcon}>✅</div>
                                 <div style={{ ...styles.sosLabel, color: '#00ff88' }}>DELIVERED</div>
                                 <div style={styles.sosSubLabel}>{hopCount} hops to responder</div>
+                            </>
+                        ) : isError ? (
+                            <>
+                                <div style={styles.sosIcon}>⚠️</div>
+                                <div style={{ ...styles.sosLabel, color: '#ffaa00' }}>NOT SENT</div>
+                                <div style={{ ...styles.sosSubLabel, maxWidth: '150px', textAlign: 'center' }}>{errorMessage}</div>
                             </>
                         ) : (
                             <>

@@ -38,9 +38,9 @@
 - **Our Motto:** *"When the towers fall, the people become the network"*
 - **Concept:** Decentralized swarm intelligence network
 - **How it Works:** Citizen smartphones form resilient peer-to-peer mesh
-- **Algorithm:** Greedy gossip-forwarding hops from device to device → First Responder HQ
+- **Algorithm:** Greedy forwarding hops from device to device → nearest available hospital
 
-> 🎙️ *"MeshGuard's philosophy: 'When the towers fall, the people become the network.' Instead of towers, citizen smartphones form a peer-to-peer mesh. Using a greedy gossip-forwarding algorithm, an SOS signal hops from device to device until it reaches the First Responder base — no internet required."*
+> 🎙️ *"MeshGuard's philosophy: 'When the towers fall, the people become the network.' Instead of towers, citizen smartphones form a peer-to-peer mesh. Using a greedy forwarding algorithm, an SOS signal hops from device to device until it reaches the nearest available hospital — no internet required."*
 
 ---
 
@@ -50,7 +50,7 @@
 
 **Bullets:**
 - **Setup:** 150 virtual citizen nodes scattered across Kuala Lumpur
-- **Mobile App (PWA):** Dark-mode tactical UI — Fire, Medical, Flood, Crime triggers
+- **Mobile App (PWA):** Dark-mode tactical UI — Fire, Trapped, Medical, Flood triggers
 - **Command Dashboard:** Real-time cartographic hop-by-hop trace visualization + Live Hospital Strain Panel
 - **Intelligent Routing:** SOS automatically routed to the nearest *available* hospital
 - **The Effect:** Red sonar ring pings → Cyan line bounces → Hospital pin lights up → Delivered! ✅
@@ -69,7 +69,7 @@
 - **5 Major KL Hospitals** loaded with real DOSM emergency bed capacity data
 - **Live Strain Index:** `strain_ratio = active_load / capacity` — Green → Yellow → Red
 - **Predictive Metric:** Exponential decay model calculates *Time-to-Critical* (minutes remaining)
-- **Intelligent Routing:** When a hospital hits >90% strain, SOS is automatically rerouted to next nearest available facility
+- **Intelligent Routing:** When a hospital hits ≥90% strain, SOS is automatically rerouted to next nearest available facility
 - **Real-time Broadcasting:** All clients receive `hospital_strain_update` events via Socket.io
 
 **The Model:**
@@ -85,12 +85,12 @@ Time-to-Critical = remaining_capacity / velocity (events/min)
 
 ## Slide 6: Tech Stack
 
-**Visual:** Logos — Node.js, React, Vite, Socket.io, Leaflet, Tailwind CSS
+**Visual:** Logos — Node.js, React, Vite, Socket.io, Leaflet
 
 **Bullets:**
 - **Architecture:** Monorepo — Backend + Frontend + WebSocket Layer
 - **Backend (Brain):** Node.js + Express — Custom Greedy Swarm Routing + Predictive Strain Engine
-- **Frontend (UI):** React 19, Vite, Tailwind CSS — Cyberpunk Dark Mode PWA
+- **Frontend (UI):** React 19, Vite, plain CSS — Cyberpunk Dark Mode mobile web app
 - **Real-Time (Brainstem):** Socket.io — Instant bidirectional sync (`mesh_trace` + `hospital_strain_update`)
 - **Mapping:** React-Leaflet + CartoDB DarkMatter tiles ($0 budget)
 - **Data:** KKMNow / OpenDOSM (Official Malaysian public health data)

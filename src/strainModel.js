@@ -5,20 +5,28 @@
  */
 
 const { HOSPITALS } = require('./data/hospitals');
-
-// In-memory state for live strain tracking
-const hospitalState = {};
-
-// Initialize state for each hospital
-HOSPITALS.forEach((h) => {
-  hospitalState[h.id] = {
-    activeLoad: 0,
-    admissionTimestamps: [], // rolling window for velocity calc
-  };
-});
+const { distance } = require('./swarmEngine');
 
 // Exponential decay: each SOS load unit decays over time (60s half-life)
-const DECAY_HALF_LIFE_MS = 60000;
+const DECAY_HALF_LIFE_MS = 60 * 1000;
+// Admissions older than this no longer count towards load
+const LOAD_WINDOW_MS = 5 * 60 * 1000;
+// Window used to estimate the current admission rate
+const VELOCITY_WINDOW_MS = 2 * 60 * 1000;
+const WARNING_RATIO = 0.6;
+const CRITICAL_RATIO = 0.9;
+
+// In-memory state for live strain tracking: hospitalId -> { admissionTimestamps: number[] }
+const hospitalState = {};
+
+/** Clears all recorded admissions. Called once at startup; also used by tests. */
+function resetState() {
+  HOSPITALS.forEach((h) => {
+    hospitalState[h.id] = { admissionTimestamps: [] };
+  });
+}
+
+resetState();
 
 /**
  * Calculate the effective current load for a hospital, applying time-decay.
@@ -28,9 +36,9 @@ const DECAY_HALF_LIFE_MS = 60000;
 function getEffectiveLoad(hospitalId) {
   const state = hospitalState[hospitalId];
   const now = Date.now();
-  // Filter to events within the last 5 minutes; apply exponential decay
+  // Keep only events inside the load window, then apply exponential decay
   const recentTimestamps = state.admissionTimestamps.filter(
-    (ts) => now - ts < 5 * 60 * 1000
+    (ts) => now - ts < LOAD_WINDOW_MS
   );
   state.admissionTimestamps = recentTimestamps;
 
@@ -60,16 +68,16 @@ function getHospitalStrainStatus(hospital) {
   const strainRatio = effectiveLoad / hospital.capacity;
 
   let status = 'NORMAL';
-  if (strainRatio >= 0.9) status = 'CRITICAL';
-  else if (strainRatio >= 0.6) status = 'WARNING';
+  if (strainRatio >= CRITICAL_RATIO) status = 'CRITICAL';
+  else if (strainRatio >= WARNING_RATIO) status = 'WARNING';
 
-  // Predict time-to-critical: how many more SOS events until strain > 0.9?
-  const remainingCapacity = hospital.capacity * 0.9 - effectiveLoad;
-  // Estimate velocity: events per minute over last 2 mins
+  // Predict time-to-critical: how much load can be absorbed before the critical ratio?
+  const remainingCapacity = hospital.capacity * CRITICAL_RATIO - effectiveLoad;
+  // Estimate velocity: admissions per minute over the velocity window
   const state = hospitalState[hospital.id];
   const now = Date.now();
-  const recentEvents = state.admissionTimestamps.filter((ts) => now - ts < 120000).length;
-  const velocityPerMin = recentEvents / 2;
+  const recentEvents = state.admissionTimestamps.filter((ts) => now - ts < VELOCITY_WINDOW_MS).length;
+  const velocityPerMin = recentEvents / (VELOCITY_WINDOW_MS / 60000);
   const minutesToCritical =
     remainingCapacity <= 0
       ? 0
@@ -113,11 +121,17 @@ function findBestHospital(origin) {
   const pool = available.length > 0 ? available : strains; // fallback to all if all critical
 
   // Among available, pick nearest to origin
-  return pool.reduce((best, h) => {
-    const distH = Math.hypot(h.lat - origin.lat, h.lng - origin.lng);
-    const distBest = Math.hypot(best.lat - origin.lat, best.lng - origin.lng);
-    return distH < distBest ? h : best;
-  });
+  return pool.reduce((best, h) =>
+    distance(h, origin) < distance(best, origin) ? h : best
+  );
 }
 
-module.exports = { admitSos, getAllHospitalStrains, findBestHospital, getEffectiveLoad };
+module.exports = {
+  admitSos,
+  getAllHospitalStrains,
+  findBestHospital,
+  getEffectiveLoad,
+  resetState,
+  WARNING_RATIO,
+  CRITICAL_RATIO,
+};

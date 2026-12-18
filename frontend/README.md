@@ -1,16 +1,36 @@
-# React + Vite
+# MeshGuard Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite 7 client for MeshGuard. It talks to the Node backend over Socket.IO
+and draws the map with react-leaflet.
 
-Currently, two official plugins are available:
+## Routes
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+| Route        | What it is                                                                                      |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `/dashboard` | Command center: live swarm map, animated mesh routes, hospital strain sidebar, and event feed.  |
+| `/mobile`    | Citizen SOS app: pick an emergency type and broadcast it through the mesh. Built for phones.    |
 
-## React Compiler
+`/` redirects to `/dashboard`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Scripts
 
-## Expanding the ESLint configuration
+```bash
+npm install
+npm run dev      # Vite dev server on http://localhost:4000, exposed on the LAN (--host)
+npm run build    # production build into dist/
+npm run preview  # serve the production build locally
+npm run lint     # ESLint
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Backend
+
+The backend must be running on `localhost:3001` (start it from the repo root). In development, Vite
+proxies `/status` and `/socket.io` (including WebSockets) to it. See `vite.config.js`.
+
+To try the mobile app on a phone, open `http://<your-computer-LAN-IP>:4000/mobile` on the same
+network.
+
+## Socket events
+
+- Listens to: `matrix_sync`, `mesh_trace`, `hospital_strain_update`, `sos_error`
+- Emits: `trigger_sos` with `{ lat, lng, type }`

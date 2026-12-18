@@ -1,8 +1,24 @@
+# Dependencies
 node_modules/
-frontend/node_modules/
+
+# Build output
 frontend/dist/
+dist/
+coverage/
+
+# Environment / secrets
 .env
-.DS_Store
+.env.*
+!.env.example
+
+# Logs and scratch
 *.log
+npm-debug.log*
 .tmp/
 agents/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

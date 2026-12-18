@@ -1,5 +1,7 @@
 # MeshGuard (Edge-Triage) Implementation Plan
 
+> **Historical document.** This is the original plan written on day one of the hackathon. The final build diverged from it: Vite + React instead of Next.js, plain CSS instead of Tailwind, backend on port 3001 and frontend on port 4000, 150 nodes, and hospitals as routing targets. See `README.md` and `Documentation/architecture.md` for the system as built.
+
 **Goal:** Build a hybrid simulator demonstrating decentralized swarm intelligence through a local Node.js server, visually plotting SOS signals jumping between virtual nodes on a command dashboard while responding in real-time to a mobile web app triggered by the user's phone.
 **Architecture / Approach:** A single monorepo backend (Node.js/Express) serving an interactive dashboard (React/MapGL) and a mobile-view endpoint. Real-time connections are handled with Socket.io. The backend runs a mock P2P routing algorithm on a generated graph of virtual "citizen nodes".
 **Tech Stack / Tools:** Next.js (Web/Mobile Frontend + API Routes), Tailwind CSS, Socket.io, Leaflet/React-Leaflet (Mapping).
