@@ -80,13 +80,21 @@ npm run dev:frontend   # terminal 2: web app on http://localhost:4000
 
 ## Architecture
 
-```mermaid
-flowchart LR
+<p align="center">
+  <img src="docs/readme/architecture.png" width="820" alt="Architecture: the phone and dashboard pages talk to server.js over Socket.IO. server.js calls sosService.js, which uses validation.js, strainModel.js with the hospital data, and swarmEngine.js. In the hosted demo, demoSocket.js replaces server.js in the browser.">
+</p>
+
+<details>
+<summary>Diagram source (Mermaid)</summary>
+
+```text
+flowchart TB
     subgraph ui["frontend/ · React + Vite"]
         phone["/mobile<br/>citizen phone"]
         dash["/dashboard<br/>command centre"]
     end
-    hub["server.js<br/>Express + Socket.IO, port 3001"]
+    hub["server.js<br/>Express + Socket.IO<br/>port 3001"]
+    demo["demoSocket.js<br/>hosted demo,<br/>in the browser"]
     subgraph core["src/ · shared core"]
         sos["sosService.js<br/>handles one SOS"]
         val["validation.js<br/>checks the payload"]
@@ -94,18 +102,18 @@ flowchart LR
         swarm["swarmEngine.js<br/>phones and routing"]
         data["data/hospitals.js<br/>5 KL hospitals"]
     end
-    demo["demoSocket.js<br/>hosted demo, in the browser"]
 
-    phone -- "trigger_sos" --> hub
-    hub -- "mesh_trace" --> phone
+    phone <-- "sends trigger_sos<br/>gets mesh_trace" --> hub
     hub -- "mesh_trace<br/>hospital_strain_update" --> dash
     hub --> sos
+    demo -. "replaces server.js" .-> sos
     sos --> val
     sos --> strain
     sos --> swarm
     strain --> data
-    demo -. "replaces server.js" .-> sos
 ```
+
+</details>
 
 The server and the hosted demo call the same `processSos()` function, so both behave the same way. Every SOS payload is validated before it reaches the routing code, and a bad one gets an error back instead of crashing the server.
 
