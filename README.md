@@ -1,200 +1,207 @@
-# ⬡ MeshGuard
-> **"When the towers fall, the people become the network."**
+<div align="center">
 
-MeshGuard is a proof-of-concept application built for the **V-HACK 2026 Hackathon**. It tackles the "First Responder of the Future" challenge by demonstrating a **Decentralized Swarm Intelligence Network**.
+<img src="docs/readme/logo.svg" width="130" alt="MeshGuard logo">
 
-In disaster scenarios where traditional communication infrastructure (cell towers, Wi-Fi) is destroyed, MeshGuard enables citizen smartphones to form resilient peer-to-peer mesh networks. Citizens can broadcast SOS signals that actively hop from device to device until they reach the most suitable hospital.
+# MeshGuard
 
-> **Project status:** This was our entry for the V-HACK 2026 hackathon. The repository is archived and no longer maintained; it is kept as a reference. The mesh network is simulated server-side (see [Limitations](#limitations)).
+**When the towers fall, the people become the network.**<br>
+A simulation of an emergency mesh network: an SOS hops from phone to phone until it reaches the nearest hospital that still has room.
 
-## Hosted demo
+<p>
+  <a href="https://meshguard-demo.vercel.app"><img src="https://img.shields.io/badge/Live_demo-meshguard--demo.vercel.app-0077b6?style=for-the-badge&logo=vercel&logoColor=white" alt="Live demo: meshguard-demo.vercel.app"></a>
+  <img src="https://img.shields.io/badge/V--HACK_2026-First_Responder_of_the_Future-c9184a?style=for-the-badge" alt="V-HACK 2026: First Responder of the Future">
+  <img src="https://img.shields.io/badge/Backend_tests-40_passing-2ea44f?style=for-the-badge" alt="Backend tests: 40 passing">
+</p>
 
-Try it in your browser: **[meshguard-demo.vercel.app](https://meshguard-demo.vercel.app)**
+<sub>built with</sub>
 
-The hosted demo is a static build that runs the same routing, strain model and validation code inside the page. The 150 phones, SOS locations and hospital load are simulated. See [demo/README.md](./demo/README.md) for details, including how to run it locally.
+<p>
+  <img src="https://img.shields.io/badge/React_19-20232a?style=flat&logo=react&logoColor=61dafb" alt="React 19">
+  <img src="https://img.shields.io/badge/Vite_7-646cff?style=flat&logo=vite&logoColor=white" alt="Vite 7">
+  <img src="https://img.shields.io/badge/React_Router_7-ca4245?style=flat&logo=reactrouter&logoColor=white" alt="React Router 7">
+  <img src="https://img.shields.io/badge/Leaflet-199900?style=flat&logo=leaflet&logoColor=white" alt="Leaflet">
+  <img src="https://img.shields.io/badge/OpenStreetMap-7ebc6f?style=flat&logo=openstreetmap&logoColor=white" alt="OpenStreetMap">
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Node.js-5fa04e?style=flat&logo=nodedotjs&logoColor=white" alt="Node.js">
+  <img src="https://img.shields.io/badge/Express_5-000000?style=flat&logo=express&logoColor=white" alt="Express 5">
+  <img src="https://img.shields.io/badge/Socket.IO_4-010101?style=flat&logo=socketdotio&logoColor=white" alt="Socket.IO 4">
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/ESLint_9-4b32c3?style=flat&logo=eslint&logoColor=white" alt="ESLint 9">
+  <img src="https://img.shields.io/badge/GitHub_Actions-2088ff?style=flat&logo=githubactions&logoColor=white" alt="GitHub Actions">
+  <img src="https://img.shields.io/badge/Vercel-000000?style=flat&logo=vercel&logoColor=white" alt="Vercel">
+</p>
+
+<sub>V-HACK 2026 · First Responder of the Future · Decentralised Swarm Intelligence</sub>
+
+</div>
 
 ---
 
-## 🏗️ System Architecture (A.N.T. Framework)
+Disasters often take the phone network down just when people need it most. Citizens can't call for help, and responders can't see where help is needed. MeshGuard explores one answer: let the phones relay the message themselves. Each phone passes the SOS to a neighbour that is closer to a hospital, and a strain model steers calls away from hospitals that are close to full.
 
-MeshGuard follows the **A.N.T. 4-Layer Architecture** (Architecture, Navigation, Tools, UI), ensuring a clear separation of concerns between decentralized logic and real-time visualization.
+**Try it: [meshguard-demo.vercel.app](https://meshguard-demo.vercel.app)**. The project's own routing and strain code runs in your browser tab, with a short guided tour. The phones, SOS locations and hospital loads are simulated, and nothing is sent to a server or stored.
+
+> This is a hackathon proof of concept, finished and no longer maintained. It is not for real emergencies: in Malaysia, call 999.
+
+## What it does
+
+| | |
+|---|---|
+| **One-tap SOS** | Choose Fire, Trapped, Medical or Flood and press the red button. The phone then shows how many hops the signal took and which hospital is taking the call. |
+| **Phone-to-phone routing** | 150 virtual phones are spread over central Kuala Lumpur. Each one relays only to phones within about 1.6 km that are closer to the hospital, for at most 20 relays. |
+| **Hospital strain prediction** | Each of five hospitals shows its load against its capacity and an estimate of when it will become critical. The load from each call halves every 60 seconds. |
+| **Automatic diversion** | Calls go to the nearest hospital until it reaches 90% of capacity. New calls then go to the next nearest one that still has room. |
+| **Command dashboard** | A live map draws each route as it happens, next to a hop-by-hop feed, running totals and the hospital strain panel. |
+
+## Architecture
 
 ```mermaid
-graph TD
-    subgraph Layer4 ["Layer 4: UI (React + Vite)"]
-        M["📱 Mobile App<br/>(/mobile)"]
-        D["🖥️ Command Dashboard<br/>(/dashboard)"]
+flowchart LR
+    subgraph ui["frontend/ · React + Vite"]
+        phone["/mobile<br/>citizen phone"]
+        dash["/dashboard<br/>command centre"]
     end
-
-    subgraph Layer2 ["Layer 2: Navigation (Node.js/Socket.io)"]
-        HUB["⚙️ server.js<br/>Communication Hub"]
+    hub["server.js<br/>Express + Socket.IO, port 3001"]
+    subgraph core["src/ · shared core"]
+        sos["sosService.js<br/>handles one SOS"]
+        val["validation.js<br/>checks the payload"]
+        strain["strainModel.js<br/>load and best hospital"]
+        swarm["swarmEngine.js<br/>phones and routing"]
+        data["data/hospitals.js<br/>5 KL hospitals"]
     end
+    demo["demoSocket.js<br/>hosted demo, in the browser"]
 
-    subgraph Layer3 ["Layer 3: Tools (Logic & Algorithms)"]
-        SW["⚡ Swarm Engine<br/>Routing & Graph Gen"]
-        SM["🏥 Strain Model<br/>Predictive Bed Capacity"]
-    end
-
-    subgraph Layer1 ["Layer 1: Architecture (SOPs)"]
-        SOP["🏗️ Technical Docs<br/>/architecture/*.md"]
-    end
-
-    M -- "trigger_sos" --> HUB
-    HUB -- "mesh_trace" --> D
-    HUB -- "mesh_trace" --> M
-    HUB -- "processSos()" --> SM
-    HUB -- "computeRoute()" --> SW
-    HUB -- "hospital_strain_update" --> D
-    SOP -. "Governs Design" .-> Layer2
-    SOP -. "Governs Design" .-> Layer3
+    phone -- "trigger_sos" --> hub
+    hub -- "mesh_trace" --> phone
+    hub -- "mesh_trace<br/>hospital_strain_update" --> dash
+    hub --> sos
+    sos --> val
+    sos --> strain
+    sos --> swarm
+    strain --> data
+    demo -. "replaces server.js" .-> sos
 ```
 
-### The 4 Layers of MeshGuard:
+The server and the hosted demo call the same `processSos()` function, so both behave the same way. Every SOS payload is validated before it reaches the routing code, and a bad one gets an error back instead of crashing the server.
 
-1.  **Layer 1 — Architecture (`architecture/`)**: The Technical SOPs. Every major system (Swarm, Sockets, Frontend) is documented here before implementation to maintain protocol integrity.
-2.  **Layer 2 — Navigation (`server.js`)**: The "Air Traffic Control". It manages Socket.io connections, receives SOS signals, and broadcasts the results. The SOS handling itself lives in `src/sosService.js` (`processSos`), which is shared with the hosted demo.
-3.  **Layer 3 — Tools (`src/`)**: Atomic, deterministic algorithms.
-    *   **Swarm Engine** (`src/swarmEngine.js`): Simulates **greedy geographic forwarding** across 150 virtual citizen nodes. Each phone can only relay to neighbours within radio range (~1.6 km) that are closer to the target hospital.
-    *   **Predictive Strain Model** (`src/strainModel.js`): Uses an **Exponential Decay Algorithm** to estimate live hospital load and time-to-critical. Hospital capacities (`src/data/hospitals.js`) are simplified from **KKMNow/OpenDOSM** public data.
-4.  **Layer 4 — UI (`frontend/`)**: High-performance React interfaces.
-    *   **Tactical Mobile App**: Focused, high-contrast UI for field stress.
-    *   **Command Dashboard**: Cartographic visualization of swarm traces and live hospital bottlenecks.
+During the hackathon we organised the code as "A.N.T." layers: design notes (`architecture/`), navigation (`server.js`), tools (`src/`) and UI (`frontend/`).
 
----
+## Honest limits
 
-## 🚀 Setup & Installation
+- **The mesh is simulated.** Run locally, the phones talk to one central server. There is no Bluetooth or Wi-Fi Direct, so this does not yet work without a network.
+- **The last step can be unrealistic.** A route always ends at the hospital, even if the last phone is out of range. The outer hospitals (Ampang, Sungai Buloh and Selayang) lie outside the simulated swarm, so that final jump can be several kilometres.
+- **The hospital data is simplified.** Locations are approximate and the capacities are simplified figures based on KKMNow and OpenDOSM public data, not a live feed. All load comes from SOS calls made in the app.
+- **The strain model is untested against reality.** The 60-second half-life and the 90% limit were chosen for a demo.
+- **No real GPS.** The phone sends a random location near central Kuala Lumpur.
+- **Nothing is saved.** Phone positions and hospital loads reset when the server restarts.
 
-You will need two separate terminal windows to run both the backend and frontend simultaneously. Run these commands from the **project root folder**.
+## Run it locally
 
+You need Node.js 20.19 or newer (22 recommended). No accounts or API keys are needed.
 
-**Prerequisites:**
-- Node.js 20.19 or newer (22 recommended; see `.nvmrc`)
-- A laptop (Command Center) and a smartphone (Citizen Device) on the **same Wi-Fi network / Personal Hotspot**.
-
-### 0. Install dependencies (first time only)
 ```bash
+git clone https://github.com/Azimlearning/MeshGuard.git && cd MeshGuard
 npm install
-cd frontend && npm install && cd ..
+npm --prefix frontend install
 ```
 
-### 1. Start the Backend Brain (Terminal 1)
+Then use two terminals, both in the project root:
+
 ```bash
-# Start the Node server using our shortcut
-npm run app
+npm run app            # terminal 1: backend on http://localhost:3001
+npm run dev:frontend   # terminal 2: web app on http://localhost:4000
 ```
-*Expected output:*
-```text
-🌐 MeshGuard Backend running on http://localhost:3001
-📡 150 virtual citizen nodes active in swarm matrix
-🏥 5 hospitals online with strain prediction model
-```
-The backend port can be changed with the `PORT` environment variable (if you change it, update the proxy target in `frontend/vite.config.js` too). `CORS_ORIGIN` restricts the allowed origin; it defaults to `*` for the LAN demo.
 
-### 2. Start the Frontend UI (Terminal 2)
-```bash
-# Start the Vite development server exposed to your local network
-npm run dev:frontend
-# or
-cd frontend && npm run dev
-```
-*Expected output:* Vite prints a `Local:` and a `Network:` address on port 4000. Note the `Network:` IP address (e.g., `http://172.20.10.3:4000`). The UI works in any browser, but the `/mobile` view is designed for a phone screen (make sure both devices are on the same Wi-Fi network / Personal Hotspot). The Vite dev server proxies `/socket.io` and `/status` to the backend on port 3001, so the phone only needs to reach port 4000.
+1. Open `http://localhost:4000/dashboard` on your laptop.
+2. Put your phone on the same Wi-Fi or hotspot and open the `Network:` address that Vite prints, followed by `/mobile` (for example `http://172.20.10.3:4000/mobile`).
+3. Choose an emergency, press **SOS**, and watch the route cross the map on the laptop.
 
----
-
-## 📱 Running the Live Demo (The Pitch)
-
-This is the exact sequence to demonstrate the swarm routing "Wow" factor:
-
-### Step A: Prepare the "Command Center" (Laptop Screen)
-1. Go to `http://localhost:4000/dashboard`
-2. *You should see a dark map filled with blue citizen nodes, five hospital markers and the Hospital Strain sidebar.*
-
-### Step B: Prepare the "Citizen Device" (Your Smartphone)
-1. Ensure your smartphone is connected to the same network as the laptop.
-2. Open your mobile browser (Safari/Chrome).
-3. Type the **Network IP address** followed by `:4000/mobile`.
-   - *Example:* `http://172.20.10.3:4000/mobile`
-4. *You should see the tactical Emergency Broadcast UI.*
-
-### Step C: Execute the Swarm Protocol (Live Demo)
-1. Tap the emergency type (e.g., 🔥 FIRE).
-2. Tap the pulsing red **SOS Broadcast** button.
-3. **The Effect:** A red sonar ring will ping the map, and a cyan line will visually "hop" through the swarm, dynamically rerouting to the best hospital based on **live strain data**.
-
----
-
-## 📚 Deep Dives & Support Files
-
-| Document | Purpose |
+| Optional setting | What it does |
 |---|---|
-| [Documentation/techstack.md](./Documentation/techstack.md) | Technical architecture, data sources (KKMNow/OpenDOSM), and future roadmap. |
-| [Documentation/demo_guideline.md](./Documentation/demo_guideline.md) | Step-by-step video submission guideline and key demo sequences. |
-| [Documentation/architecture.md](./Documentation/architecture.md) | Full system design and socket event contracts. |
-| [Documentation/user_guideline.md](./Documentation/user_guideline.md) | How to use the Command Dashboard and the Mobile Emergency App. |
-| [architecture/](./architecture/) | Layer 1 technical SOPs: [swarm engine](./architecture/swarm-engine.md), [socket events](./architecture/socket-events.md), [frontend routing](./architecture/frontend-routing.md), [predictive hospital strain](./architecture/predictive-hospital-strain.md). |
+| `PORT` | Backend port, default `3001`. If you change it, update the proxy in `frontend/vite.config.js` too. |
+| `CORS_ORIGIN` | Origin allowed to connect to the backend, default `*`. |
+| `VITE_TILE_URL` | Map tile server for the frontend, default OpenStreetMap. |
 
-The remaining files in `Documentation/` (`prd.md`, `plan.md`, `progress.md`, `ai_rules.md`, `submission_slides.md`) are planning and submission notes written during the hackathon. They are kept for history and may not match the final code.
+## Tests
 
----
+| What | Command |
+|---|---|
+| Backend: routing, strain model, validation, SOS handling and socket server | `npm test` |
+| Frontend lint and production build | `npm --prefix frontend run lint && npm --prefix frontend run build` |
+| Everything above | `npm run check` |
 
-## Testing
+[GitHub Actions](.github/workflows/ci.yml) runs these checks, plus a build of the hosted demo, on every push to `main` and on pull requests.
 
-```bash
-# Backend tests (Node's built-in test runner): swarm engine, strain model, SOS payload validation, socket server
-npm test
+## Deployment
 
-# Frontend lint and production build
-cd frontend && npm run lint && npm run build
+The live demo is a static Vercel build with no backend and no secrets. [`vercel.json`](vercel.json) holds the settings; run `vercel deploy --prod` from the project root to update it. In the hosted demo, separate devices do not see each other's SOS calls; run the project locally for that. Details are in [`demo/README.md`](demo/README.md).
 
-# Or everything at once, from the project root
-npm run check
-```
-
-GitHub Actions runs the same checks on every push and pull request (`.github/workflows/ci.yml`).
-
----
-
-## Project Structure
+## Repository layout
 
 ```text
-.
-├── server.js               # Layer 2: Express + Socket.io hub (port 3001)
-├── src/                    # Layer 3: core logic (shared by the server and the hosted demo)
-│   ├── sosService.js       #   processSos: validate, pick hospital, admit, route
-│   ├── swarmEngine.js      #   node generation + greedy geographic routing
-│   ├── strainModel.js      #   hospital strain prediction + best-hospital selection
-│   ├── validation.js       #   trigger_sos payload validation
-│   └── data/hospitals.js   #   5 Kuala Lumpur hospitals (routing targets)
-├── test/                   # node --test suites for the backend
-├── frontend/               # Layer 4: React 19 + Vite app (port 4000)
-│   ├── src/pages/          #   Dashboard.jsx (/dashboard), MobileApp.jsx (/mobile)
-│   ├── src/lib/socket.js   #   picks the Socket.IO client or the hosted-demo engine
-│   └── src/demo/           #   hosted demo: in-browser engine and onboarding tour
-├── demo/                   # Hosted demo guide (demo/README.md)
-├── vercel.json             # Vercel build settings for the hosted demo (deploy from the root)
-├── .vercelignore           # Files left out of the Vercel upload
-├── .github/workflows/      # CI: backend tests, frontend lint and builds
-├── architecture/           # Layer 1: technical SOPs
-└── Documentation/          # architecture overview, tech stack, guides, hackathon notes
+server.js        Express + Socket.IO server
+src/             routing, strain model, validation, SOS handling, hospital data
+test/            backend tests (node --test)
+frontend/        React app: /dashboard and /mobile
+  src/demo/      hosted demo: in-browser engine and guided tour
+architecture/    design notes for each part
+Documentation/   guides, tech stack and hackathon notes
+demo/            hosted demo guide
+docs/readme/     logo and pictures for this README
 ```
 
----
+## Documentation
 
-## Limitations
+| Doc | What's in it |
+|---|---|
+| [`Documentation/architecture.md`](Documentation/architecture.md) | System design and data flow |
+| [`Documentation/techstack.md`](Documentation/techstack.md) | Tech stack and data sources |
+| [`Documentation/user_guideline.md`](Documentation/user_guideline.md) | How to use the dashboard and the phone app |
+| [`Documentation/demo_guideline.md`](Documentation/demo_guideline.md) | How to record and present the demo |
+| [`architecture/swarm-engine.md`](architecture/swarm-engine.md) | How routing works |
+| [`architecture/predictive-hospital-strain.md`](architecture/predictive-hospital-strain.md) | How the strain model works |
+| [`architecture/socket-events.md`](architecture/socket-events.md) | Socket events and their payloads |
+| [`architecture/frontend-routing.md`](architecture/frontend-routing.md) | Frontend pages and routes |
 
-- The mesh is **simulated**: phones talk to a central Socket.io server, and the 150 citizen nodes are virtual. There is no real Bluetooth or Wi-Fi Direct networking.
-- The mobile app sends a random location near central Kuala Lumpur rather than the device's GPS position.
-- Node positions are regenerated every time the server starts, and hospital load is kept in memory only.
-- Routing distances are Euclidean distances in degrees, which is a good enough approximation over a city-sized area.
+The other files in `Documentation/` are planning and submission notes from the hackathon. They are kept for history and may not match the final code.
 
----
+## Where it could go next
 
-## Tech Stack
+None of this is built yet. The ideas come from the [tech stack notes](Documentation/techstack.md):
 
-- **Frontend:** React 19, Vite, React Router, React-Leaflet (OpenStreetMap tiles, overridable with `VITE_TILE_URL`), plain CSS (`index.css` custom properties) and inline styles
-- **Backend:** Node.js (ES modules), Express
-- **Data Source:** **KKMNow / OpenDOSM** — Official Malaysian public health data (hospital capacities simplified for the demo)
-- **Real-Time Integration:** Socket.io
-- **Routing Engine:** Greedy geographic forwarding simulation with a radio-range limit and hop limit (TTL)
-- **Intelligence:** Predictive Strain Model (Exponential Decay Algorithm)
-- **Testing / CI:** Node's built-in test runner (`node --test`), ESLint, GitHub Actions
+1. **Real phone-to-phone links** over Bluetooth Low Energy and Wi-Fi Direct instead of the simulation.
+2. **SOS history kept on the phone**, so it survives without a connection.
+3. **An installable app**, either as a web app or built with React Native.
+
+## Screens
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/dashboard.jpg" alt="Command dashboard with an SOS route drawn across a map of Kuala Lumpur and the phone app beside it"><br><sub><b>Follow the signal.</b> An SOS from the phone on the right crosses the mesh to a hospital.</sub></td>
+    <td width="50%"><img src="docs/readme/surge.jpg" alt="Command dashboard after a surge, with the Pudu hospital marked critical"><br><sub><b>Hospitals under strain.</b> After a surge of calls, Pudu is critical and new calls go to another hospital.</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/readme/phone.jpg" width="280" alt="Phone app with four emergency types and a red SOS button"><br><sub><b>Emergency broadcast.</b> Choose a type and press SOS.</sub></td>
+    <td align="center" width="50%"><img src="docs/readme/phone-delivered.jpg" width="280" alt="Phone app showing that the signal was delivered, with the hop count and assigned hospital"><br><sub><b>Delivered.</b> The hop count and the hospital taking the call.</sub></td>
+  </tr>
+</table>
+
+## Author
+
+<table>
+  <tr>
+    <td align="center" width="220"><img src="docs/readme/author.png" width="140" alt="Fakhrul Azim Bin Ahmed Mardzukie"><br><b>Fakhrul Azim Bin Ahmed Mardzukie</b><br><sub><a href="https://github.com/Azimlearning">@Azimlearning</a></sub></td>
+    <td>Built for <b>V-HACK 2026</b>.<br>The version submitted to the hackathon is kept under the <a href="https://github.com/Azimlearning/MeshGuard/tree/hackathon-submission"><code>hackathon-submission</code></a> tag.</td>
+  </tr>
+</table>
+
+## Licence
+
+`package.json` names the ISC licence, but no licence file has been added yet.
