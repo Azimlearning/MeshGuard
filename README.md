@@ -9,6 +9,8 @@ A simulation of an emergency mesh network: an SOS hops from phone to phone until
 
 <p>
   <a href="https://meshguard-demo.vercel.app"><img src="https://img.shields.io/badge/Live_demo-meshguard--demo.vercel.app-0077b6?style=for-the-badge&logo=vercel&logoColor=white" alt="Live demo: meshguard-demo.vercel.app"></a>
+  <a href="https://youtu.be/XSmny3k_0iM"><img src="https://img.shields.io/badge/Watch-24--second_video-ff0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch the 24-second video"></a>
+  <a href="https://youtu.be/XSmny3k_0iM"><img src="https://img.shields.io/badge/Watch-video-ff0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch the video on YouTube"></a>
   <img src="https://img.shields.io/badge/V--HACK_2026-First_Responder_of_the_Future-c9184a?style=for-the-badge" alt="V-HACK 2026: First Responder of the Future">
   <img src="https://img.shields.io/badge/Backend_tests-40_passing-2ea44f?style=for-the-badge" alt="Backend tests: 40 passing">
 </p>
@@ -44,6 +46,17 @@ A simulation of an emergency mesh network: an SOS hops from phone to phone until
 Disasters often take the phone network down just when people need it most. Citizens can't call for help, and responders can't see where help is needed. MeshGuard explores one answer: let the phones relay the message themselves. Each phone passes the SOS to a neighbour that is closer to a hospital, and a strain model steers calls away from hospitals that are close to full.
 
 **Try it: [meshguard-demo.vercel.app](https://meshguard-demo.vercel.app)**. The project's own routing and strain code runs in your browser tab, with a short guided tour. The phones, SOS locations and hospital loads are simulated, and nothing is sent to a server or stored.
+
+<p align="center">
+  <a href="https://youtu.be/XSmny3k_0iM"><img src="docs/readme/video.jpg" width="640" alt="Watch the 24-second MeshGuard video on YouTube"></a><br>
+  <sub>Watch the 24-second video on YouTube</sub>
+</p>
+
+**Watch it:** [MeshGuard on YouTube](https://youtu.be/XSmny3k_0iM)
+
+<p align="center">
+  <a href="https://youtu.be/XSmny3k_0iM"><img src="https://i.ytimg.com/vi/XSmny3k_0iM/maxresdefault.jpg" width="640" alt="Watch the MeshGuard video on YouTube"></a>
+</p>
 
 > This is a hackathon proof of concept, finished and no longer maintained. It is not for real emergencies: in Malaysia, call 999.
 
