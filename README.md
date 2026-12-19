@@ -9,7 +9,7 @@ In disaster scenarios where traditional communication infrastructure (cell tower
 
 ## Hosted demo
 
-Try it in your browser: **TODO-DEMO-URL**
+Try it in your browser: **[meshguard-demo.vercel.app](https://meshguard-demo.vercel.app)**
 
 The hosted demo is a static build that runs the same routing, strain model and validation code inside the page. The 150 phones, SOS locations and hospital load are simulated. See [demo/README.md](./demo/README.md) for details, including how to run it locally.
 

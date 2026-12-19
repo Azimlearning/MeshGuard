@@ -63,4 +63,4 @@ All settings are in `vercel.json`:
 
 `.vercelignore` keeps the backend, tests and docs out of the upload. The project needs no environment variables.
 
-Live demo: TODO-DEMO-URL
+Live demo: https://meshguard-demo.vercel.app
