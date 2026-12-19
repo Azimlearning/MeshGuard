@@ -47,6 +47,27 @@ Disasters often take the phone network down just when people need it most. Citiz
 
 > This is a hackathon proof of concept, finished and no longer maintained. It is not for real emergencies: in Malaysia, call 999.
 
+## Run it locally
+
+You need Node.js 20.19 or newer (22 recommended). No accounts or API keys are needed.
+
+```bash
+git clone https://github.com/Azimlearning/MeshGuard.git && cd MeshGuard
+npm install
+npm --prefix frontend install
+```
+
+Then use two terminals, both in the project root:
+
+```bash
+npm run app            # terminal 1: backend on http://localhost:3001
+npm run dev:frontend   # terminal 2: web app on http://localhost:4000
+```
+
+1. Open the dashboard on your laptop: **[localhost:4000/dashboard](http://localhost:4000/dashboard)**. The phone view is at [localhost:4000/mobile](http://localhost:4000/mobile).
+2. To use a real phone, put it on the same Wi-Fi or hotspot and open the `Network:` address that Vite prints, followed by `/mobile` (for example `http://172.20.10.3:4000/mobile`).
+3. Choose an emergency, press **SOS**, and watch the route cross the map on the laptop.
+
 ## What it does
 
 | | |
@@ -99,33 +120,6 @@ During the hackathon we organised the code as "A.N.T." layers: design notes (`ar
 - **No real GPS.** The phone sends a random location near central Kuala Lumpur.
 - **Nothing is saved.** Phone positions and hospital loads reset when the server restarts.
 
-## Run it locally
-
-You need Node.js 20.19 or newer (22 recommended). No accounts or API keys are needed.
-
-```bash
-git clone https://github.com/Azimlearning/MeshGuard.git && cd MeshGuard
-npm install
-npm --prefix frontend install
-```
-
-Then use two terminals, both in the project root:
-
-```bash
-npm run app            # terminal 1: backend on http://localhost:3001
-npm run dev:frontend   # terminal 2: web app on http://localhost:4000
-```
-
-1. Open `http://localhost:4000/dashboard` on your laptop.
-2. Put your phone on the same Wi-Fi or hotspot and open the `Network:` address that Vite prints, followed by `/mobile` (for example `http://172.20.10.3:4000/mobile`).
-3. Choose an emergency, press **SOS**, and watch the route cross the map on the laptop.
-
-| Optional setting | What it does |
-|---|---|
-| `PORT` | Backend port, default `3001`. If you change it, update the proxy in `frontend/vite.config.js` too. |
-| `CORS_ORIGIN` | Origin allowed to connect to the backend, default `*`. |
-| `VITE_TILE_URL` | Map tile server for the frontend, default OpenStreetMap. |
-
 ## Tests
 
 | What | Command |
@@ -135,6 +129,16 @@ npm run dev:frontend   # terminal 2: web app on http://localhost:4000
 | Everything above | `npm run check` |
 
 [GitHub Actions](.github/workflows/ci.yml) runs these checks, plus a build of the hosted demo, on every push to `main` and on pull requests.
+
+## Settings
+
+All of these are optional environment variables for running it locally.
+
+| Setting | What it does |
+|---|---|
+| `PORT` | Backend port, default `3001`. If you change it, update the proxy in `frontend/vite.config.js` too. |
+| `CORS_ORIGIN` | Origin allowed to connect to the backend, default `*`. |
+| `VITE_TILE_URL` | Map tile server for the frontend, default OpenStreetMap. |
 
 ## Deployment
 
